@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  BASIC_MAX_SURFACE,
   calculateQuote,
   getPriceRange,
+  getServiceRange,
   MAX_BOOKABLE_SURFACE,
+  premiumServiceIds,
   priceRanges,
   services
 } from "@/lib/pricing";
@@ -21,9 +24,10 @@ describe("tarifa de cliente", () => {
   });
 
   it("el precio 'desde' de cada servicio es el del primer tramo", () => {
-    for (const id of Object.keys(services) as ServiceId[]) {
-      expect(services[id].from).toBe(priceRanges[0].prices[id]);
+    for (const id of premiumServiceIds) {
+      expect(services[id].from).toBe(priceRanges[0].prices[id as Exclude<ServiceId, "basic">]);
     }
+    expect(services.basic.from).toBe(150);
     expect(services.point_cloud.from).toBe(195);
     expect(services.plans_floor.from).toBe(275);
     expect(services.facades.from).toBe(220);
@@ -64,9 +68,9 @@ describe("tarifa de cliente", () => {
 
   it("calcula IVA y depósito del 50 % en cada tramo", () => {
     for (const range of priceRanges) {
-      for (const id of Object.keys(services) as ServiceId[]) {
+      for (const id of premiumServiceIds) {
         const quote = calculateQuote({ serviceId: id, surface: range.max });
-        const base = range.prices[id];
+        const base = range.prices[id as Exclude<ServiceId, "basic">];
         expect(quote.isCustomQuote).toBe(false);
         expect(quote.basePrice).toBe(base);
         expect(cents(quote.vat)).toBe(cents(base * 0.21));
@@ -110,6 +114,33 @@ describe("tarifa de cliente", () => {
     expect(getPriceRange(1001)).toBeNull();
   });
 
+  it("Planos Básicos: 150 € hasta 200 m², 200 € hasta 500 m² y presupuesto por encima", () => {
+    const base = (surface: number) => calculateQuote({ serviceId: "basic", surface });
+    expect(base(1).basePrice).toBe(150);
+    expect(base(200).basePrice).toBe(150);
+    expect(base(200.5).basePrice).toBe(200);
+    expect(base(500).basePrice).toBe(200);
+    expect(base(500).rangeLabel).toBe("201-500 m²");
+    expect(base(501).isCustomQuote).toBe(true);
+    expect(base(501).rangeLabel).toBe("Más de 500 m²");
+    expect(getServiceRange("basic", 600)).toBeNull();
+    expect(BASIC_MAX_SURFACE).toBe(500);
+  });
+
+  it("Planos Básicos: IVA, depósito y sin extras", () => {
+    const quote = calculateQuote({
+      serviceId: "basic",
+      surface: 90,
+      additionalPlans: 3,
+      additionalSections: 2,
+      additionalElevations: 2
+    });
+    expect(quote.additionalTotal).toBe(0);
+    expect(quote.basePrice).toBe(150);
+    expect(cents(quote.total)).toBe(181.5);
+    expect(cents(quote.deposit)).toBe(90.75);
+  });
+
   it("no deja huecos con superficies decimales", () => {
     expect(getPriceRange(100.5)?.label).toBe("101-200 m²");
   });
@@ -149,6 +180,14 @@ describe("validación de reservas con la nueva tarifa", () => {
     expect(result.error).toBeNull();
     expect(result.data?.serviceId).toBe("facades");
     expect(result.data?.additionalPlans).toBe(0);
+  });
+
+  it("Planos Básicos se acepta hasta 500 m² y rechaza más", () => {
+    const basic = { ...input, serviceId: "basic", additionalPlans: 3 };
+    const ok = parseReservationInput({ ...basic, surface: 500 }, now);
+    expect(ok.error).toBeNull();
+    expect(ok.data?.additionalPlans).toBe(0);
+    expect(parseReservationInput({ ...basic, surface: 501 }, now).error).toMatch(/500 m²/);
   });
 
   it("acepta el servicio nuevo hasta 1.000 m² y rechaza más", () => {

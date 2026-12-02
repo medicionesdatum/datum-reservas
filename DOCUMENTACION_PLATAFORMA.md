@@ -5,7 +5,7 @@
 DATUM Reservas es una plataforma web para que clientes de DATUM Mediciones puedan cotizar y reservar servicios de medicion tecnica:
 
 - Nube de Puntos 3D.
-- Planos 2D Estado Actual.
+- Planos 2D completos.
 - Modelo 3D Revit.
 
 El sistema calcula el precio segun superficie, servicio y adicionales, permite elegir una fecha disponible, recoge datos del cliente e inmueble, genera un enlace de pago de deposito con Square y guarda la reserva en Supabase.

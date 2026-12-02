@@ -42,7 +42,7 @@ describe("reservations CSV export", () => {
     const csv = buildReservationsCsv([reservation]);
 
     expect(csv).toContain('"ID de reserva","Cliente","Email","Teléfono"');
-    expect(csv).toContain('"Planos 2D Estado Actual"');
+    expect(csv).toContain('"Planos 2D completos"');
     expect(csv).toContain('"Reserva confirmada","Depósito pagado"');
     expect(csv).toContain('"+34 600 000 000"');
     expect(csv).toContain('"Solicita factura","Nombre o razón social","NIF/CIF/NIE"');

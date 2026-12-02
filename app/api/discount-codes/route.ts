@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { findUsableDiscount } from "@/lib/discount-codes";
-import { getPriceRange, services } from "@/lib/pricing";
+import { getServiceRange, services } from "@/lib/pricing";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import type { ServiceId } from "@/lib/types";
 
@@ -41,19 +41,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ discount: null });
   }
 
-  const range = getPriceRange(surface);
-  if (!range || !range.prices[serviceId]) {
+  const range = getServiceRange(serviceId, surface);
+  if (!range || !range.price) {
     return NextResponse.json({ discount: null });
   }
 
-  const normalizedAdditionalPlans = serviceId === "point_cloud" || serviceId === "facades" ? 0 : additionalPlans;
+  const normalizedAdditionalPlans =
+    serviceId === "point_cloud" || serviceId === "facades" || serviceId === "basic" ? 0 : additionalPlans;
   const normalizedAdditionalSections = serviceId === "plans_2d" ? additionalSections : 0;
   const normalizedAdditionalElevations = serviceId === "plans_2d" ? additionalElevations : 0;
   const additionalCount =
     Math.max(0, normalizedAdditionalPlans) +
     Math.max(0, normalizedAdditionalSections) +
     Math.max(0, normalizedAdditionalElevations);
-  const subtotal = range.prices[serviceId] + additionalCount * range.additional;
+  const subtotal = range.price + additionalCount * range.additional;
   const discount = await findUsableDiscount(code, subtotal, email);
 
   return NextResponse.json({ discount });

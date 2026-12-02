@@ -66,7 +66,7 @@ describe("reservation email content", () => {
     expect(html).not.toContain("Georgia");
     expect(html).toContain("Jueves, 1 de octubre de 2026");
     expect(html).toContain("09:00 h");
-    expect(html).toContain("Planos 2D Estado Actual");
+    expect(html).toContain("Planos 2D completos");
     expect(html).toContain("Calle Mayor 1, Madrid");
     expect(html).toContain("28013");
     expect(html).toContain("544,50 €");

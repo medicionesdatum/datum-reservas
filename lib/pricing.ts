@@ -7,6 +7,23 @@ export const DEPOSIT_RATE = 0.5;
 export const MAX_BOOKABLE_SURFACE = 1000;
 export const MAX_BOOKABLE_SURFACE_LABEL = "1.000";
 
+/** Planos Básicos (precio cerrado por inmueble, solo Madrid ciudad): hasta 500 m². */
+export const BASIC_MAX_SURFACE = 500;
+export const BASIC_MAX_SURFACE_LABEL = "500";
+
+export const basicPriceRanges = [
+  { min: 0, max: 200, label: "Hasta 200 m²", price: 150 },
+  { min: 201, max: 500, label: "201-500 m²", price: 200 }
+] as const;
+
+export function maxBookableSurface(serviceId: ServiceId) {
+  return serviceId === "basic" ? BASIC_MAX_SURFACE : MAX_BOOKABLE_SURFACE;
+}
+
+export function maxBookableSurfaceLabel(serviceId: ServiceId) {
+  return serviceId === "basic" ? BASIC_MAX_SURFACE_LABEL : MAX_BOOKABLE_SURFACE_LABEL;
+}
+
 /**
  * Tarifa de cliente de diciembre de 2026, dossier 2026-12-01 (Madrid ciudad, sin IVA). Única fuente de precios de la web:
  * asistente de reserva, importes de Square, /servicios y datos estructurados.
@@ -71,6 +88,47 @@ export const services: Record<
     from: number;
   }
 > = {
+  plans_floor: {
+    name: "Planos 2D solo planta",
+    shortName: "Planos 2D solo planta",
+    description:
+      "Planta acotada con superficies por estancia. No incluye secciones ni alzados.",
+    includes: ["DXF/DWG editable + PDF", "Incluye 1 planta", "No incluye sección ni alzado", "Nube E57 o RCP"],
+    delivery: "2-3 días hábiles",
+    from: firstRange.plans_floor
+  },
+  plans_2d: {
+    name: "Planos 2D completos",
+    shortName: "Planos 2D + AutoCAD",
+    description:
+      "Plantas acotadas con superficies por estancia, secciones y alzados.",
+    includes: [
+      "DXF/DWG editable + PDF",
+      "Incluye 1 planta",
+      "Incluye 1 sección y 1 alzado de fachada",
+      "Nube E57 o RCP"
+    ],
+    delivery: "2-3 días hábiles",
+    from: firstRange.plans_2d
+  },
+  revit_3d: {
+    name: "Modelo 3D Revit",
+    shortName: "Modelo 3D Revit",
+    description:
+      "Modelo 3D en Revit con elementos medidos, áreas y volúmenes.",
+    includes: ["RVT/IFC", "DXF/DWG + PDF", "Incluye 1 planta", "Nube E57 o RCP"],
+    delivery: "3-5 días hábiles",
+    from: firstRange.revit_3d
+  },
+  facades: {
+    name: "Solo fachadas",
+    shortName: "Solo fachadas",
+    description:
+      "Alzado acotado de fachada. Se cobra por superficie equivalente: se suman los módulos de fachada distintos.",
+    includes: ["DXF/DWG editable + PDF", "Precio por superficie equivalente de fachada", "Nube E57 o RCP"],
+    delivery: "2-3 días hábiles",
+    from: firstRange.facades
+  },
   point_cloud: {
     name: "Nube de Puntos 3D",
     shortName: "Nube E57/RCP",
@@ -80,43 +138,23 @@ export const services: Record<
     delivery: "1-2 días hábiles",
     from: firstRange.point_cloud
   },
-  plans_floor: {
-    name: "Planos 2D solo planta",
-    shortName: "Planos 2D solo planta",
-    description:
-      "Servicio nube de puntos E57 y RCP y planta acotada con superficies por estancia. No incluye secciones ni alzados.",
-    includes: ["DXF/DWG editable + PDF", "Incluye 1 planta", "No incluye sección ni alzado"],
-    delivery: "2-3 días hábiles",
-    from: firstRange.plans_floor
-  },
-  plans_2d: {
-    name: "Planos 2D Estado Actual",
-    shortName: "Planos 2D + AutoCAD",
-    description:
-      "Servicio nube de puntos E57 y RCP, plantas acotadas con superficies por estancia, secciones y alzados.",
-    includes: ["DXF/DWG editable + PDF", "Incluye 1 planta", "Incluye 1 sección y 1 alzado de fachada"],
-    delivery: "2-3 días hábiles",
-    from: firstRange.plans_2d
-  },
-  facades: {
-    name: "Solo fachadas",
-    shortName: "Solo fachadas",
-    description:
-      "Servicio nube de puntos E57 y RCP y alzado acotado de fachada. Se cobra por superficie equivalente: se suman los módulos de fachada distintos.",
-    includes: ["DXF/DWG editable + PDF", "Precio por superficie equivalente de fachada", "Nube de puntos E57/RCP"],
-    delivery: "2-3 días hábiles",
-    from: firstRange.facades
-  },
-  revit_3d: {
-    name: "Modelo 3D Revit",
-    shortName: "Modelo 3D Revit",
-    description:
-      "Servicio premium: nube de puntos E57 y RCP, modelo 3D en Revit con elementos medidos, áreas y volúmenes.",
-    includes: ["RVT/IFC", "DXF/DWG + PDF", "Incluye 1 planta"],
-    delivery: "3-5 días hábiles",
-    from: firstRange.revit_3d
+  // Planos Básicos tiene su propio panel en la home y su propia tarifa: no sale en "Elige tu servicio".
+  basic: {
+    name: "Planos Básicos",
+    shortName: "Planos Básicos",
+    description: "Plano de planta acotado, sin detalle, con superficies y cotas generales.",
+    includes: [
+      "Plano de planta en PDF y AutoCAD (DWG)",
+      "Superficie útil por estancia, total útil y total construida",
+      "Cotas generales y altura por estancia"
+    ],
+    delivery: "al día siguiente de la visita",
+    from: basicPriceRanges[0].price
   }
 };
+
+/** Servicios que se eligen en el asistente premium (Planos Básicos tiene su propio panel). */
+export const premiumServiceIds = Object.keys(services).filter((id) => id !== "basic") as ServiceId[];
 
 export const demoCoupons: Discount[] = [];
 
@@ -134,6 +172,22 @@ export function getPriceRange(surface: number) {
   return priceRanges.find((range) => surface <= range.max) ?? null;
 }
 
+export type ServiceRange = { max: number; label: string; price: number; additional: number };
+
+/** Tramo y precio base de un servicio para una superficie (null si no es reservable online). */
+export function getServiceRange(serviceId: ServiceId, surface: number): ServiceRange | null {
+  if (!Number.isFinite(surface) || surface <= 0) return null;
+  if (surface > maxBookableSurface(serviceId)) return null;
+  if (serviceId === "basic") {
+    const range = basicPriceRanges.find((item) => surface <= item.max);
+    return range ? { max: range.max, label: range.label, price: range.price, additional: 0 } : null;
+  }
+  const range = priceRanges.find((item) => surface <= item.max);
+  return range
+    ? { max: range.max, label: range.label, price: range.prices[serviceId], additional: range.additional }
+    : null;
+}
+
 export function resolveDiscount(code?: string) {
   if (!code) return null;
   return demoCoupons.find((coupon) => coupon.code.toUpperCase() === code.toUpperCase()) ?? null;
@@ -148,12 +202,13 @@ export function calculateQuote(params: {
   couponCode?: string;
   discount?: Discount | null;
 }) {
-  const range = getPriceRange(params.surface);
+  const range = getServiceRange(params.serviceId, params.surface);
+  const maxSurface = maxBookableSurface(params.serviceId);
 
   if (!range) {
     return {
-      isCustomQuote: params.surface > MAX_BOOKABLE_SURFACE,
-      rangeLabel: params.surface > MAX_BOOKABLE_SURFACE ? `Más de ${MAX_BOOKABLE_SURFACE_LABEL} m²` : "",
+      isCustomQuote: params.surface > maxSurface,
+      rangeLabel: params.surface > maxSurface ? `Más de ${maxBookableSurfaceLabel(params.serviceId)} m²` : "",
       basePrice: 0,
       additionalUnitPrice: 0,
       additionalTotal: 0,
@@ -167,14 +222,16 @@ export function calculateQuote(params: {
   }
 
   const additionalPlans =
-    params.serviceId === "point_cloud" || params.serviceId === "facades" ? 0 : params.additionalPlans;
+    params.serviceId === "point_cloud" || params.serviceId === "facades" || params.serviceId === "basic"
+      ? 0
+      : params.additionalPlans;
   const additionalSections = params.serviceId === "plans_2d" ? params.additionalSections : 0;
   const additionalElevations = params.serviceId === "plans_2d" ? params.additionalElevations : 0;
   const additionalCount =
     Math.max(0, additionalPlans ?? 0) +
     Math.max(0, additionalSections ?? 0) +
     Math.max(0, additionalElevations ?? 0);
-  const basePrice = range.prices[params.serviceId];
+  const basePrice = range.price;
   const additionalTotal = additionalCount * range.additional;
   const subtotal = basePrice + additionalTotal;
   const discount = params.discount ?? resolveDiscount(params.couponCode);
