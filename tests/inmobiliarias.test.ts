@@ -14,6 +14,22 @@ describe("parseInmobiliariaUpdate", () => {
     expect(parseInmobiliariaUpdate({ visitada: false, fechaVisita: "2026-11-30" }, today).data?.fecha_visita).toBeNull();
   });
 
+  it("folleto por email: opcional, con fecha de hoy por defecto y sin fecha si se desmarca", () => {
+    expect(parseInmobiliariaUpdate({ visitada: false }, today).data).not.toHaveProperty("folleto_email");
+    expect(parseInmobiliariaUpdate({ visitada: false, folletoEmail: true }, today).data).toMatchObject({
+      folleto_email: true,
+      fecha_folleto_email: today
+    });
+    expect(
+      parseInmobiliariaUpdate({ visitada: false, folletoEmail: true, fechaFolletoEmail: "2026-12-01" }, today).data?.fecha_folleto_email
+    ).toBe("2026-12-01");
+    expect(
+      parseInmobiliariaUpdate({ visitada: false, folletoEmail: false, fechaFolletoEmail: "2026-12-01" }, today).data
+    ).toMatchObject({ folleto_email: false, fecha_folleto_email: null });
+    expect(parseInmobiliariaUpdate({ visitada: false, folletoEmail: "si" }, today).error).toBeTruthy();
+    expect(parseInmobiliariaUpdate({ visitada: false, folletoEmail: true, fechaFolletoEmail: "31/12/2026" }, today).error).toMatch(/fecha/);
+  });
+
   it("notas vacías se guardan como null", () => {
     expect(parseInmobiliariaUpdate({ visitada: false, notas: "   " }, today).data?.notas).toBeNull();
   });

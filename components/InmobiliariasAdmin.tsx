@@ -15,6 +15,7 @@ import {
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
+type MailFilter = "todos" | "enviado" | "pendiente";
 type Place = { lat: number; lon: number; label: string };
 type Status = "loading" | "unauthorized" | "error" | "ready";
 
@@ -49,6 +50,7 @@ export default function InmobiliariasAdmin() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contactFilter, setContactFilter] = useState<ContactFilter>("todos");
+  const [mailFilter, setMailFilter] = useState<MailFilter>("todos");
   const [addressQuery, setAddressQuery] = useState("");
   const [radius, setRadius] = useState(1000);
   const [place, setPlace] = useState<Place | null>(null);
@@ -105,6 +107,9 @@ export default function InmobiliariasAdmin() {
       if (contactFilter === "ninguno" && contact.level !== "ninguno") return false;
       if (contactFilter === "sin_telefono" && contact.hasPhone) return false;
       if (contactFilter === "sin_email" && contact.hasEmail) return false;
+      if (mailFilter === "enviado" && !item.folleto_email) return false;
+      // Pendiente de enviar: tiene email y aún no se le ha mandado el folleto.
+      if (mailFilter === "pendiente" && (!contact.hasEmail || item.folleto_email)) return false;
       if (!text) return true;
       return [item.nombre, item.direccion, item.distrito, item.codigo_postal]
         .filter(Boolean)
@@ -117,7 +122,7 @@ export default function InmobiliariasAdmin() {
       filtered: near.map((entry) => entry.item),
       distances: new Map(near.map((entry) => [entry.item.id, entry.distance]))
     };
-  }, [items, filter, district, query, contactFilter, place, radius]);
+  }, [items, filter, district, query, contactFilter, mailFilter, place, radius]);
 
   async function searchAddress() {
     const text = addressQuery.trim();
@@ -248,7 +253,7 @@ export default function InmobiliariasAdmin() {
     mapRef.current?.setView([item.lat, item.lon], Math.max(mapRef.current.getZoom(), 16));
   }
 
-  function applyUpdate(updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas">) {
+  function applyUpdate(updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas" | "folleto_email" | "fecha_folleto_email">) {
     setItems((current) => current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
   }
 
@@ -376,6 +381,16 @@ export default function InmobiliariasAdmin() {
               <option value="sin_telefono">Sin teléfono</option>
               <option value="sin_email">Sin email</option>
             </select>
+            <select
+              aria-label="Folleto por email"
+              className="w-full rounded border border-datum-line bg-[#07111e] px-2 py-2 text-sm text-white"
+              onChange={(event) => setMailFilter(event.target.value as MailFilter)}
+              value={mailFilter}
+            >
+              <option value="todos">Folleto por email: todos</option>
+              <option value="pendiente">Con email y folleto sin enviar</option>
+              <option value="enviado">Folleto enviado por email</option>
+            </select>
             <div className="space-y-1 text-xs text-slate-300">
               <div className="flex items-center gap-4">
                 <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR_PENDING }} />Por visitar</span>
@@ -441,6 +456,7 @@ function ContactBadges({ item, distance }: { item: Inmobiliaria; distance?: numb
       {distance !== undefined ? <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-blue-200">{formatDistance(distance)}</span> : null}
       {contact.hasPhone ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">Tel</span> : null}
       {contact.hasEmail ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">Email</span> : null}
+      {item.folleto_email ? <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-sky-200">Folleto enviado</span> : null}
       {contact.level === "ninguno" ? <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-red-200">Sin datos: pedirlos</span> : null}
       {contact.level === "parcial" ? <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-200">Falta {contact.hasPhone ? "email" : "teléfono"}</span> : null}
     </span>
@@ -468,11 +484,13 @@ function DetailPanel({
 }: {
   item: Inmobiliaria;
   onClose: () => void;
-  onSaved: (updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas">) => void;
+  onSaved: (updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas" | "folleto_email" | "fecha_folleto_email">) => void;
 }) {
   const [visitada, setVisitada] = useState(item.visitada);
   const [fecha, setFecha] = useState(item.fecha_visita ?? todayValue());
   const [notas, setNotas] = useState(item.notas ?? "");
+  const [folletoEmail, setFolletoEmail] = useState(item.folleto_email);
+  const [fechaEmail, setFechaEmail] = useState(item.fecha_folleto_email ?? todayValue());
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
 
@@ -483,7 +501,13 @@ function DetailPanel({
       const response = await fetch(`/api/admin/inmobiliarias?id=${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitada, fechaVisita: visitada ? fecha : null, notas })
+        body: JSON.stringify({
+          visitada,
+          fechaVisita: visitada ? fecha : null,
+          notas,
+          folletoEmail,
+          fechaFolletoEmail: folletoEmail ? fechaEmail : null
+        })
       });
       const payload = await response.json();
       if (!response.ok) {
@@ -532,6 +556,28 @@ function DetailPanel({
               onChange={(event) => setFecha(event.target.value)}
               type="date"
               value={fecha}
+            />
+          </label>
+        ) : null}
+        <label className={`flex items-center gap-2 text-sm ${item.email ? "" : "opacity-60"}`}>
+          <input
+            checked={folletoEmail}
+            disabled={!item.email}
+            onChange={(event) => setFolletoEmail(event.target.checked)}
+            type="checkbox"
+          />
+          Folleto enviado por email
+        </label>
+        {!item.email ? <p className="-mt-2 text-xs text-slate-500">Sin email: no se puede enviar por correo.</p> : null}
+        {folletoEmail && item.email ? (
+          <label className="block text-sm">
+            <span className="text-slate-400">Fecha de envío</span>
+            <input
+              className="mt-1 block w-full rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white"
+              max={todayValue()}
+              onChange={(event) => setFechaEmail(event.target.value)}
+              type="date"
+              value={fechaEmail}
             />
           </label>
         ) : null}
