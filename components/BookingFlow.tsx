@@ -124,7 +124,7 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
     [form.visitDate, unavailableSlots]
   );
   const additionalCount =
-    form.serviceId === "point_cloud" || form.serviceId === "facades" || isBasic
+    form.serviceId === "point_cloud" || form.serviceId === "facades"
       ? 0
       : form.additionalPlans +
         (form.serviceId === "plans_2d" ? form.additionalSections + form.additionalElevations : 0);
@@ -547,7 +547,7 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
           <dl className="mt-5 space-y-3 text-sm">
             <SummaryLine label={form.serviceId === "facades" ? "Superficie equivalente" : "Superficie"} value={`${form.surface || 0} m²`} />
             <SummaryLine label="Rango" value={quote.rangeLabel || "Pendiente"} />
-            {!isBasic ? <SummaryLine label="Extras de representación" value={`${additionalCount}`} /> : null}
+            <SummaryLine label={isBasic ? "Plantas adicionales" : "Extras de representación"} value={`${additionalCount}`} />
             <SummaryLine label="Base imponible" value={formatCurrency(quote.taxableBase)} />
             <SummaryLine label="IVA 21%" value={formatCurrency(quote.vat)} />
             <SummaryLine label="Total" value={formatCurrency(quote.total)} strong />
@@ -664,8 +664,8 @@ function StepFeatures({
   unitPrice: number;
   onChange: (update: Partial<ReservationInput>) => void;
 }) {
-  const showRepresentationCounts =
-    form.serviceId !== "point_cloud" && form.serviceId !== "facades" && form.serviceId !== "basic";
+  const showRepresentationCounts = form.serviceId !== "point_cloud" && form.serviceId !== "facades";
+  const isBasic = form.serviceId === "basic";
   const isFacades = form.serviceId === "facades";
   const showElevationAndSectionCounts = form.serviceId === "plans_2d";
 
@@ -703,10 +703,19 @@ function StepFeatures({
       {showRepresentationCounts ? (
         <>
           <p className="mt-6 text-slate-300">
-            El servicio incluye 1 unidad de cada representación indicada.
-            Cada unidad adicional se cobra según superficie:
+            {isBasic ? (
+              <>
+                El servicio incluye 1 planta. Cada planta adicional se suma al precio:
+              </>
+            ) : (
+              <>
+                El servicio incluye 1 unidad de cada representación indicada.
+                Cada unidad adicional se cobra según superficie:
+              </>
+            )}
             {" "}
-            <span className="font-semibold text-white">{formatCurrency(unitPrice)}</span>.
+            <span className="font-semibold text-white">{formatCurrency(unitPrice)}</span>
+            {isBasic ? " + IVA." : "."}
           </p>
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <Quantity
@@ -1050,7 +1059,7 @@ function StepPayment({
           <SummaryLine label="Servicio" value={services[form.serviceId].name} />
           <SummaryLine label={form.serviceId === "facades" ? "Superficie equivalente" : "Superficie"} value={`${form.surface} m²`} />
           <SummaryLine label="Rango" value={quote.rangeLabel} />
-          {form.serviceId !== "basic" ? <SummaryLine label="Extras de representación" value={`${additionalCount}`} /> : null}
+          <SummaryLine label={form.serviceId === "basic" ? "Plantas adicionales" : "Extras de representación"} value={`${additionalCount}`} />
           {form.serviceId !== "point_cloud" && form.serviceId !== "facades" && form.serviceId !== "basic" ? (
             <SummaryLine label="Representación" value={form.representation === "geometria_real" ? "Geometría real" : "Representación ortogonalizada"} />
           ) : null}

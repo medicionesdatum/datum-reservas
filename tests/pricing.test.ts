@@ -127,7 +127,7 @@ describe("tarifa de cliente", () => {
     expect(BASIC_MAX_SURFACE).toBe(500);
   });
 
-  it("Planos Básicos: IVA, depósito y sin extras", () => {
+  it("Planos Básicos: 25 € por planta adicional; secciones y alzados no cuentan", () => {
     const quote = calculateQuote({
       serviceId: "basic",
       surface: 90,
@@ -135,10 +135,11 @@ describe("tarifa de cliente", () => {
       additionalSections: 2,
       additionalElevations: 2
     });
-    expect(quote.additionalTotal).toBe(0);
+    expect(quote.additionalTotal).toBe(75);
     expect(quote.basePrice).toBe(150);
-    expect(cents(quote.total)).toBe(181.5);
-    expect(cents(quote.deposit)).toBe(90.75);
+    expect(cents(quote.total)).toBe(272.25);
+    expect(Math.abs(quote.deposit - 272.25 / 2)).toBeLessThan(0.005);
+    expect(calculateQuote({ serviceId: "basic", surface: 300, additionalPlans: 1 }).additionalTotal).toBe(25);
   });
 
   it("no deja huecos con superficies decimales", () => {
@@ -186,7 +187,7 @@ describe("validación de reservas con la nueva tarifa", () => {
     const basic = { ...input, serviceId: "basic", additionalPlans: 3 };
     const ok = parseReservationInput({ ...basic, surface: 500 }, now);
     expect(ok.error).toBeNull();
-    expect(ok.data?.additionalPlans).toBe(0);
+    expect(ok.data?.additionalPlans).toBe(3);
     expect(parseReservationInput({ ...basic, surface: 501 }, now).error).toMatch(/500 m²/);
   });
 

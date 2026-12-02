@@ -10,6 +10,8 @@ export const MAX_BOOKABLE_SURFACE_LABEL = "1.000";
 /** Planos Básicos (precio cerrado por inmueble, solo Madrid ciudad): hasta 500 m². */
 export const BASIC_MAX_SURFACE = 500;
 export const BASIC_MAX_SURFACE_LABEL = "500";
+/** Planos Básicos: precio de cada planta adicional (sin IVA). */
+export const BASIC_ADDITIONAL_PLAN_PRICE = 25;
 
 export const basicPriceRanges = [
   { min: 0, max: 200, label: "Hasta 200 m²", price: 150 },
@@ -180,7 +182,9 @@ export function getServiceRange(serviceId: ServiceId, surface: number): ServiceR
   if (surface > maxBookableSurface(serviceId)) return null;
   if (serviceId === "basic") {
     const range = basicPriceRanges.find((item) => surface <= item.max);
-    return range ? { max: range.max, label: range.label, price: range.price, additional: 0 } : null;
+    return range
+      ? { max: range.max, label: range.label, price: range.price, additional: BASIC_ADDITIONAL_PLAN_PRICE }
+      : null;
   }
   const range = priceRanges.find((item) => surface <= item.max);
   return range
@@ -222,9 +226,7 @@ export function calculateQuote(params: {
   }
 
   const additionalPlans =
-    params.serviceId === "point_cloud" || params.serviceId === "facades" || params.serviceId === "basic"
-      ? 0
-      : params.additionalPlans;
+    params.serviceId === "point_cloud" || params.serviceId === "facades" ? 0 : params.additionalPlans;
   const additionalSections = params.serviceId === "plans_2d" ? params.additionalSections : 0;
   const additionalElevations = params.serviceId === "plans_2d" ? params.additionalElevations : 0;
   const additionalCount =
