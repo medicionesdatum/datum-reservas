@@ -77,12 +77,17 @@ const initialForm: ReservationInput = {
   acceptsMarketing: false
 };
 
-/** `reviews` es un componente de servidor (reseñas de Google) que se coloca antes del pie. */
+/**
+ * `reviews` es un componente de servidor (reseñas de Google) que se coloca antes del pie.
+ * `premiumInfo` es información que solo corresponde al servicio premium: no se muestra con Planos Básicos.
+ */
 export default function BookingFlow({
   reviews,
+  premiumInfo,
   initialMode
 }: {
   reviews?: ReactNode;
+  premiumInfo?: ReactNode;
   initialMode?: "premium" | "basic";
 }) {
   const [step, setStep] = useState(initialMode === "basic" ? 1 : 0);
@@ -588,6 +593,7 @@ export default function BookingFlow({
         </section>
       </main>
 
+      {!isBasic ? premiumInfo : null}
       {reviews}
 
       <SiteFooter />

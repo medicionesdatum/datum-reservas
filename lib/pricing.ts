@@ -18,6 +18,11 @@ export const basicPriceRanges = [
   { min: 201, max: 500, label: "201-500 m²", price: 200 }
 ] as const;
 
+/** Nube de puntos, Solo fachadas y Planos Básicos no tienen tipo de representación (se guarda el valor por defecto). */
+export function hasRepresentation(serviceId: string) {
+  return serviceId !== "point_cloud" && serviceId !== "facades" && serviceId !== "basic";
+}
+
 export function maxBookableSurface(serviceId: ServiceId) {
   return serviceId === "basic" ? BASIC_MAX_SURFACE : MAX_BOOKABLE_SURFACE;
 }

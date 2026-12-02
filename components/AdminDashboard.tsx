@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BlogPost } from "@/lib/blog-shared";
-import { formatCurrency, services } from "@/lib/pricing";
+import { formatCurrency, hasRepresentation, services } from "@/lib/pricing";
 import { getAllowedSlots } from "@/lib/availability";
 import { buildReservationsCsv } from "@/lib/reservations-csv";
 
@@ -796,7 +796,9 @@ function ReservationDetail({ reservation, onUpdate, onFinalPayment, onBalanceAdj
         <Info label="Visita" value={`${formatShortDate(reservation.visit_date)} · ${reservation.visit_time}`} />
         <Info label="Superficie" value={`${reservation.surface} m² · ${reservation.range_label}`} />
         <Info label="Adicionales" value={String(additionalCount)} />
-        <Info label="Representación" value={reservation.representation === "geometria_real" ? "Geometría real" : "Representación ortogonalizada"} />
+        {hasRepresentation(reservation.service_id) ? (
+          <Info label="Representación" value={reservation.representation === "geometria_real" ? "Geometría real" : "Representación ortogonalizada"} />
+        ) : null}
         <Info label="Dirección" value={`${reservation.full_address}, ${reservation.postal_code}`} />
         <Info label="Total" value={formatCurrency(reservation.total)} />
         <Info label="Depósito" value={formatCurrency(reservation.deposit)} />

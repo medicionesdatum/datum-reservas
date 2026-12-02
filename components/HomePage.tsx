@@ -91,9 +91,9 @@ export function HomePage({ initialMode }: { initialMode?: "premium" | "basic" })
       )}
       <BookingFlow
         initialMode={initialMode}
+        premiumInfo={<PlanosInfoBlocks />}
         reviews={
           <>
-            <PlanosInfoBlocks />
             <BlogLinks />
             <GoogleReviews />
           </>

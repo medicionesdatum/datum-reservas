@@ -1,4 +1,4 @@
-import { services } from "@/lib/pricing";
+import { hasRepresentation, services } from "@/lib/pricing";
 import type { ReservationRecord, ServiceId } from "@/lib/types";
 
 type ReservationEmailRecord = Pick<
@@ -403,8 +403,12 @@ function adminReservationEmail({
       <p>
         <strong>Servicio:</strong> ${escapeHtml(service.name)}<br>
         <strong>Superficie:</strong> ${escapeHtml(record.surface)} m²<br>
-        <strong>Plantas:</strong> ${escapeHtml(record.propertyFloors)}<br>
-        <strong>Representación:</strong> ${escapeHtml(record.representation.replaceAll("_", " "))}
+        <strong>Plantas:</strong> ${escapeHtml(record.propertyFloors)}${
+          hasRepresentation(record.serviceId)
+            ? `<br>
+        <strong>Representación:</strong> ${escapeHtml(record.representation.replaceAll("_", " "))}`
+            : ""
+        }
       </p>
       <p>
         <strong>Total:</strong> ${escapeHtml(formatCurrency(record.total))}<br>
