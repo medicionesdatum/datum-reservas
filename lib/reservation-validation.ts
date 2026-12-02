@@ -95,7 +95,7 @@ export function parseReservationInput(value: unknown, now = Date.now()):
     data: {
       serviceId,
       surface,
-      additionalPlans: serviceId === "point_cloud" || serviceId === "facades" || serviceId === "basic" ? 0 : additionalPlans,
+      additionalPlans: serviceId === "point_cloud" || serviceId === "facades" ? 0 : additionalPlans,
       additionalSections: serviceId === "plans_2d" ? additionalSections : 0,
       additionalElevations: serviceId === "plans_2d" ? additionalElevations : 0,
       representation,

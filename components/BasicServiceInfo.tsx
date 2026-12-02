@@ -1,4 +1,4 @@
-import { basicPriceRanges, BASIC_MAX_SURFACE_LABEL, formatCurrency } from "@/lib/pricing";
+import { BASIC_ADDITIONAL_PLAN_PRICE, basicPriceRanges, BASIC_MAX_SURFACE_LABEL, formatCurrency } from "@/lib/pricing";
 import { site } from "@/lib/site-content";
 
 const chips = ["Solo planta", "PDF y AutoCAD (DWG)", "Entrega al día siguiente"] as const;
@@ -68,6 +68,10 @@ export function BasicServiceInfo({ onShowPremium }: { onShowPremium: () => void 
                 <dd className="font-semibold text-white">{formatCurrency(range.price)}</dd>
               </div>
             ))}
+            <div className="flex justify-between gap-4 border-b border-white/10 pb-2">
+              <dt className="text-slate-300">Cada planta adicional</dt>
+              <dd className="font-semibold text-white">+ {formatCurrency(BASIC_ADDITIONAL_PLAN_PRICE)}</dd>
+            </div>
             <div className="flex justify-between gap-4">
               <dt className="text-slate-300">Más de {BASIC_MAX_SURFACE_LABEL} m²</dt>
               <dd className="text-slate-300">
