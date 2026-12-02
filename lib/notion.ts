@@ -1,3 +1,5 @@
+import { hasRepresentation } from "@/lib/pricing";
+
 const NOTION_API_URL = "https://api.notion.com/v1";
 const NOTION_API_VERSION = "2026-03-11";
 const NOTION_TIMEOUT_MS = 7_000;
@@ -348,9 +350,11 @@ function serviceLabel(value: unknown) {
 function serviceDetail(row: NotionReservationRow) {
   const parts = [
     stringValue(row.range_label),
-    row.representation === "representacion_ortogonalizada"
-      ? "Representación ortogonalizada"
-      : "Geometría real"
+    !hasRepresentation(stringValue(row.service_id))
+      ? ""
+      : row.representation === "representacion_ortogonalizada"
+        ? "Representación ortogonalizada"
+        : "Geometría real"
   ];
   const additionalPlans = numberValue(row.additional_plans) ?? 0;
   const additionalSections = numberValue(row.additional_sections) ?? 0;

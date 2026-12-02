@@ -1,4 +1,4 @@
-import { services } from "@/lib/pricing";
+import { hasRepresentation, services } from "@/lib/pricing";
 
 export type ReservationCsvRow = {
   id: string;
@@ -124,9 +124,11 @@ export function buildReservationsCsv(reservations: ReservationCsvRow[]) {
     reservation.additional_plans,
     reservation.additional_sections,
     reservation.additional_elevations,
-    reservation.representation === "geometria_real"
-      ? "Geometría real"
-      : "Representación ortogonalizada",
+    !hasRepresentation(reservation.service_id)
+      ? ""
+      : reservation.representation === "geometria_real"
+        ? "Geometría real"
+        : "Representación ortogonalizada",
     reservation.visit_date,
     reservation.visit_time,
     labelStatus(reservation.operational_status),
