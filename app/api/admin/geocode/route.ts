@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -12,7 +12,7 @@ const MADRID_VIEWBOX = "-3.95,40.66,-3.45,40.30";
  * Solo para administradores. La dirección escrita se envía a ese servicio externo.
  */
 export async function GET(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
   }
 

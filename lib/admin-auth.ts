@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { verifyAdminPasswordHash } from "@/lib/admin-password";
-import { readAdminSessionCookie, verifyAdminSessionToken } from "@/lib/admin-session";
+import { peekAdminSessionEmail, readAdminSessionCookie, verifyAdminSessionToken } from "@/lib/admin-session";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -72,19 +72,59 @@ async function matchesCurrentPassword(submitted: string, stored: StoredPassword)
   );
 }
 
+/** Correos del propietario (los que usan la clave compartida). */
+export function getOwnerEmails() {
+  return getAllowedEmails();
+}
+
+export type AdminRole = "admin" | "equipo";
+export type AdminAccess = { email: string; role: AdminRole; marker: string };
+
+type TeamMember = { email: string; hash: string };
+
+/** Compañero activo con acceso limitado (tabla admin_equipo), o null si no existe, está desactivado o la tabla falta. */
+async function getTeamMember(email: string): Promise<TeamMember | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase || !email) return null;
+  const { data, error } = await supabase
+    .from("admin_equipo")
+    .select("email,password_hash,activo")
+    .eq("email", email)
+    .maybeSingle();
+  if (error || !data?.activo || !data.password_hash) return null;
+  return { email: data.email, hash: data.password_hash };
+}
+
+/** Marcador de la clave de un compañero: cambiar su clave cierra sus sesiones. */
+export function teamCredentialMarker(hash: string) {
+  return `team:${hash}`;
+}
+
 /**
- * Devuelve el correo del administrador autenticado, o null. Acepta la cookie de
- * sesión o, para abrirla, el correo y la clave en cabeceras.
+ * Devuelve quién es y qué puede hacer, o null. "admin" es el propietario (clave compartida);
+ * "equipo" es un compañero con su propia clave. Acepta la cookie de sesión o, para abrirla,
+ * el correo y la clave en cabeceras.
  */
-export async function getAdminIdentity(request: Request) {
+export async function getAdminAccess(request: Request): Promise<AdminAccess | null> {
   const allowedEmails = getAllowedEmails();
   const sessionToken = readAdminSessionCookie(request);
 
   if (sessionToken) {
-    const stored = await getStoredPassword();
-    const marker = await getCredentialMarker(stored);
-    const sessionEmail = marker ? verifyAdminSessionToken(sessionToken, marker) : null;
-    if (sessionEmail && allowedEmails.includes(sessionEmail)) return sessionEmail;
+    const tokenEmail = peekAdminSessionEmail(sessionToken)?.trim().toLowerCase();
+    if (tokenEmail && allowedEmails.includes(tokenEmail)) {
+      const marker = await getCredentialMarker(await getStoredPassword());
+      const sessionEmail = marker ? verifyAdminSessionToken(sessionToken, marker) : null;
+      if (sessionEmail && allowedEmails.includes(sessionEmail) && marker) {
+        return { email: sessionEmail, role: "admin", marker };
+      }
+    } else if (tokenEmail) {
+      const member = await getTeamMember(tokenEmail);
+      const marker = member ? teamCredentialMarker(member.hash) : null;
+      const sessionEmail = marker ? verifyAdminSessionToken(sessionToken, marker) : null;
+      if (sessionEmail && member && sessionEmail === member.email && marker) {
+        return { email: member.email, role: "equipo", marker };
+      }
+    }
   }
 
   const rateLimit = consumeRateLimit(request, {
@@ -96,12 +136,32 @@ export async function getAdminIdentity(request: Request) {
 
   const submittedEmail = request.headers.get("x-admin-email")?.trim().toLowerCase();
   const submittedPassword = request.headers.get("x-admin-password");
-  if (!submittedEmail || !allowedEmails.includes(submittedEmail) || !submittedPassword) {
-    return null;
+  if (!submittedEmail || !submittedPassword) return null;
+
+  if (allowedEmails.includes(submittedEmail)) {
+    const stored = await getStoredPassword();
+    if (!(await matchesCurrentPassword(submittedPassword, stored))) return null;
+    const marker = await getCredentialMarker(stored);
+    return marker ? { email: submittedEmail, role: "admin", marker } : null;
   }
 
-  const stored = await getStoredPassword();
-  return (await matchesCurrentPassword(submittedPassword, stored)) ? submittedEmail : null;
+  const member = await getTeamMember(submittedEmail);
+  if (!member || !(await verifyAdminPasswordHash(submittedPassword, member.hash))) return null;
+  return { email: member.email, role: "equipo", marker: teamCredentialMarker(member.hash) };
+}
+
+/**
+ * Devuelve el correo del PROPIETARIO autenticado, o null. Los compañeros con rol "equipo"
+ * nunca pasan por aquí, así que todas las rutas que lo usan siguen siendo solo del propietario.
+ */
+export async function getAdminIdentity(request: Request) {
+  const access = await getAdminAccess(request);
+  return access?.role === "admin" ? access.email : null;
+}
+
+/** Correo del propietario o de un compañero: solo para las rutas del mapa de inmobiliarias y visitas. */
+export async function isTeamOrAdminAuthorized(request: Request) {
+  return (await getAdminAccess(request)) !== null;
 }
 
 export async function isAdminAuthorized(request: Request) {

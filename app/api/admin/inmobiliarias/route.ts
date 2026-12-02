@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { parseInmobiliariaUpdate } from "@/lib/inmobiliarias";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 const noStore = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
   }
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 
 /** Marca una agencia como visitada (o no) y guarda fecha y notas. */
 export async function PATCH(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
   }
 
