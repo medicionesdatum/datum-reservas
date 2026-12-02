@@ -78,9 +78,17 @@ const initialForm: ReservationInput = {
 };
 
 /** `reviews` es un componente de servidor (reseñas de Google) que se coloca antes del pie. */
-export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
-  const [step, setStep] = useState(0);
-  const [form, setForm] = useState<ReservationInput>(initialForm);
+export default function BookingFlow({
+  reviews,
+  initialMode
+}: {
+  reviews?: ReactNode;
+  initialMode?: "premium" | "basic";
+}) {
+  const [step, setStep] = useState(initialMode === "basic" ? 1 : 0);
+  const [form, setForm] = useState<ReservationInput>(
+    initialMode === "basic" ? { ...initialForm, serviceId: "basic" } : initialForm
+  );
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [unavailableSlots, setUnavailableSlots] = useState<string[]>([]);
@@ -128,6 +136,12 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
       ? 0
       : form.additionalPlans +
         (form.serviceId === "plans_2d" ? form.additionalSections + form.additionalElevations : 0);
+
+  // Al entrar desde una dirección de servicio (QR), se baja directamente a la reserva.
+  useEffect(() => {
+    if (!initialMode) return;
+    document.getElementById("reserva")?.scrollIntoView({ block: "start" });
+  }, [initialMode]);
 
   useEffect(() => {
     let isCurrent = true;
