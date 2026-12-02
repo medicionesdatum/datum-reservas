@@ -83,7 +83,7 @@ describe("Notion reservation sync", () => {
     expect(properties.phone).toEqual({ phone_number: "+34 600 000 000" });
     expect(properties.email).toEqual({ email: "cliente@example.com" });
     expect(properties["service-existing"]).toEqual({
-      select: { name: "Planos 2D Estado Actual" }
+      select: { name: "Planos 2D completos" }
     });
 
     const propertyByName = (name: string) => {

@@ -71,7 +71,7 @@ export const notionReservationSchema: Record<string, Record<string, unknown>> = 
     select: {
       options: [
         { name: "Nube de Puntos 3D", color: "blue" },
-        { name: "Planos 2D Estado Actual", color: "green" },
+        { name: "Planos 2D completos", color: "green" },
         { name: "Modelo 3D Revit", color: "purple" }
       ]
     }
@@ -341,7 +341,7 @@ function serviceLabel(value: unknown) {
     basic: "Planos Básicos",
     plans_floor: "Planos 2D solo planta",
     facades: "Solo fachadas",
-    plans_2d: "Planos 2D Estado Actual",
+    plans_2d: "Planos 2D completos",
     revit_3d: "Modelo 3D Revit"
   };
   return labels[stringValue(value)] ?? stringValue(value);
