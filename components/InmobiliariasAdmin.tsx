@@ -485,11 +485,14 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div>
           <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Inmobiliarias</span></p>
         </div>
-        {role === "equipo" ? (
-          <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
-        ) : (
-          <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
-        )}
+        <nav className="flex items-center gap-4">
+          <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
+          {role === "equipo" ? (
+            <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
+          ) : (
+            <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
+          )}
+        </nav>
       </header>
       {children}
     </div>
