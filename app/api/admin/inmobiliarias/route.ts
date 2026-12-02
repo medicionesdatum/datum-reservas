@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("inmobiliarias")
     .select(
-      "id,nombre,web,email,email_tipo,telefono,direccion,codigo_postal,distrito,lat,lon,franquicia,fuente,visitada,fecha_visita,notas"
+      "id,nombre,web,email,email_tipo,telefono,direccion,codigo_postal,distrito,lat,lon,franquicia,fuente,visitada,fecha_visita,notas,folleto_email,fecha_folleto_email"
     )
     .order("nombre", { ascending: true })
     .limit(2000);
@@ -63,7 +63,7 @@ export async function PATCH(request: Request) {
     .from("inmobiliarias")
     .update({ ...parsed.data, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .select("id,visitada,fecha_visita,notas")
+    .select("id,visitada,fecha_visita,notas,folleto_email,fecha_folleto_email")
     .maybeSingle();
 
   if (error) {

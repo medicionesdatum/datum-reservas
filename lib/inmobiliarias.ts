@@ -15,6 +15,8 @@ export type Inmobiliaria = {
   visitada: boolean;
   fecha_visita: string | null;
   notas: string | null;
+  folleto_email: boolean;
+  fecha_folleto_email: string | null;
 };
 
 export const MAX_NOTAS_LENGTH = 1000;
@@ -23,6 +25,9 @@ export type InmobiliariaUpdate = {
   visitada: boolean;
   fecha_visita: string | null;
   notas: string | null;
+  /** Solo se incluye si la petición lo trae: si no, no se cambia. */
+  folleto_email?: boolean;
+  fecha_folleto_email?: string | null;
 };
 
 function isValidDate(value: string) {
@@ -61,7 +66,21 @@ export function parseInmobiliariaUpdate(
     notas = trimmed || null;
   }
 
-  return { data: { visitada: input.visitada, fecha_visita: fechaVisita, notas } };
+  const data: InmobiliariaUpdate = { visitada: input.visitada, fecha_visita: fechaVisita, notas };
+
+  if (input.folletoEmail !== undefined) {
+    if (typeof input.folletoEmail !== "boolean") return { error: "Indica si el folleto se envió por email." };
+    data.folleto_email = input.folletoEmail;
+    if (input.folletoEmail) {
+      const raw = typeof input.fechaFolletoEmail === "string" ? input.fechaFolletoEmail.trim() : "";
+      if (raw && !isValidDate(raw)) return { error: "La fecha de envío no es válida." };
+      data.fecha_folleto_email = raw || today;
+    } else {
+      data.fecha_folleto_email = null;
+    }
+  }
+
+  return { data };
 }
 
 export type ContactLevel = "completo" | "parcial" | "ninguno";
