@@ -91,13 +91,13 @@ export function HomePage({ initialMode }: { initialMode?: "premium" | "basic" })
       )}
       <BookingFlow
         initialMode={initialMode}
-        premiumInfo={<PlanosInfoBlocks />}
-        reviews={
+        premiumInfo={
           <>
+            <PlanosInfoBlocks />
             <BlogLinks />
-            <GoogleReviews />
           </>
         }
+        reviews={<GoogleReviews />}
       />
       <section className="sr-only" aria-label="Resumen de DATUM Mediciones">
         <h2>DATUM Mediciones: medición y documentación técnica</h2>
