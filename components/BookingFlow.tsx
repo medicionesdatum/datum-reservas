@@ -2,11 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { BasicServiceInfo } from "@/components/BasicServiceInfo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNavigation } from "@/components/SiteNavigation";
 import { getBookableSlots, isPastDate, nextBusinessDate } from "@/lib/availability";
 import { normalizePhoneNumber } from "@/lib/phone";
-import { calculateQuote, formatCurrency, MAX_BOOKABLE_SURFACE, MAX_BOOKABLE_SURFACE_LABEL, services } from "@/lib/pricing";
+import {
+  calculateQuote,
+  formatCurrency,
+  maxBookableSurface,
+  maxBookableSurfaceLabel,
+  premiumServiceIds,
+  services
+} from "@/lib/pricing";
 import type { Discount, RepresentationType, ReservationInput, ServiceId } from "@/lib/types";
 
 const steps = [
@@ -95,11 +103,19 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
   const currentDiscountMessage = checkedDiscountKey === discountLookupKey ? discountMessage : "";
   const quote = useMemo(() => calculateQuote({ ...form, discount: currentDiscount }), [form, currentDiscount]);
   const currentStep = steps[step]?.id ?? "service";
-  // La nube de puntos y Solo fachadas no tienen tipo de representación.
-  const skipsRepresentation = form.serviceId === "point_cloud" || form.serviceId === "facades";
+  const isBasic = form.serviceId === "basic";
+  // La nube de puntos, Solo fachadas y Planos Básicos no tienen tipo de representación.
+  const skipsRepresentation =
+    form.serviceId === "point_cloud" || form.serviceId === "facades" || isBasic;
+  // Planos Básicos se elige desde su panel de la home: no pasa por "Elige tu servicio".
+  const hiddenStepIds: string[] = [
+    ...(skipsRepresentation ? ["representation"] : []),
+    ...(isBasic ? ["service"] : [])
+  ];
   const visibleSteps = steps
     .map((item, index) => ({ ...item, index }))
-    .filter((item) => !skipsRepresentation || item.id !== "representation");
+    .filter((item) => !hiddenStepIds.includes(item.id));
+  const firstStep = visibleSteps[0]?.index ?? 0;
   const allowedSlots = useMemo(
     () =>
       getBookableSlots(form.visitDate).filter(
@@ -108,7 +124,7 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
     [form.visitDate, unavailableSlots]
   );
   const additionalCount =
-    form.serviceId === "point_cloud" || form.serviceId === "facades"
+    form.serviceId === "point_cloud" || form.serviceId === "facades" || isBasic
       ? 0
       : form.additionalPlans +
         (form.serviceId === "plans_2d" ? form.additionalSections + form.additionalElevations : 0);
@@ -183,6 +199,26 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
     setError("");
   }
 
+  function selectMode(next: "premium" | "basic") {
+    const scrollToBooking = () =>
+      document.getElementById("reserva")?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    if ((next === "basic") === isBasic) {
+      scrollToBooking();
+      return;
+    }
+
+    setOutsideMadrid(false);
+    setError("");
+    setForm((current) =>
+      next === "basic"
+        ? { ...current, serviceId: "basic", additionalPlans: 0, additionalSections: 0, additionalElevations: 0 }
+        : { ...current, serviceId: "plans_2d" }
+    );
+    setStep(next === "basic" ? 1 : 0);
+    setTimeout(scrollToBooking, 0);
+  }
+
   function selectService(serviceId: ServiceId) {
     patchForm({
       serviceId,
@@ -211,8 +247,8 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
       return "Introduce una superficie válida.";
     }
 
-    if (currentStep === "features" && form.surface > MAX_BOOKABLE_SURFACE) {
-      return `Para inmuebles superiores a ${MAX_BOOKABLE_SURFACE_LABEL} m², el presupuesto se realiza de forma personalizada.`;
+    if (currentStep === "features" && form.surface > maxBookableSurface(form.serviceId)) {
+      return `Para inmuebles superiores a ${maxBookableSurfaceLabel(form.serviceId)} m², el presupuesto se realiza de forma personalizada.`;
     }
 
     if (currentStep === "representation" && !form.representation) {
@@ -268,21 +304,17 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
       return;
     }
 
-    setStep((current) => {
-      const next = Math.min(current + 1, steps.length - 1);
-      return skipsRepresentation && steps[next]?.id === "representation"
-        ? Math.min(next + 1, steps.length - 1)
-        : next;
-    });
+    setStep((current) => moveStep(current, 1));
   }
 
   function goBack() {
-    setStep((current) => {
-      const previous = Math.max(0, current - 1);
-      return skipsRepresentation && steps[previous]?.id === "representation"
-        ? Math.max(0, previous - 1)
-        : previous;
-    });
+    setStep((current) => moveStep(current, -1));
+  }
+
+  function moveStep(from: number, direction: 1 | -1) {
+    let next = from + direction;
+    while (next >= 0 && next < steps.length && hiddenStepIds.includes(steps[next].id)) next += direction;
+    return next < 0 || next >= steps.length ? from : next;
   }
 
   async function submitReservation() {
@@ -322,26 +354,63 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
         <div className="datum-hero-shade" />
         <SiteNavigation />
 
-        <div className="relative z-10 mx-auto flex min-h-[480px] max-w-7xl items-end px-5 pb-14 md:min-h-[560px] md:px-8 md:pb-20">
-          <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-datum-cyan">
-              Medición y documentación técnica
-            </p>
-            <h1 className="mt-4 text-4xl font-semibold leading-tight text-white md:text-6xl">
-              La realidad de tu inmueble, medida con precisión.
-            </h1>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-slate-200 md:text-lg md:leading-8">
-              DATUM documenta la realidad exacta de tu inmueble mediante escaneado
-              láser 3D de última generación. Convertimos la captura de datos en
-              nubes de puntos, planos 2D y modelos 3D precisos, listos para
-              proyectar, reformar, construir o analizar con una base técnica fiable.
-            </p>
-            <a
-              className="mt-8 inline-flex rounded bg-datum-cyan px-6 py-3 font-semibold text-datum-ink transition hover:bg-cyan-200"
-              href="#reserva"
+        <div className="relative z-10 mx-auto max-w-7xl px-5 pb-10 pt-6 md:px-8 md:pb-14 md:pt-10">
+          <h1 className="sr-only">La realidad de tu inmueble, medida con precisión.</h1>
+          <div className="grid gap-5 lg:grid-cols-2" role="tablist" aria-label="Elige el tipo de servicio">
+            <button
+              aria-selected={!isBasic}
+              className={`flex min-h-[320px] flex-col rounded-2xl border p-7 text-left transition md:p-9 ${
+                !isBasic
+                  ? "border-datum-cyan bg-datum-panel/90 shadow-glow"
+                  : "border-datum-line bg-datum-ink/70 hover:border-datum-cyan"
+              }`}
+              onClick={() => selectMode("premium")}
+              role="tab"
+              type="button"
             >
-              Reservar medición
-            </a>
+              <span className="self-start rounded-full border border-datum-cyan/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-datum-cyan">
+                Servicio premium
+              </span>
+              <span className="mt-5 text-3xl font-semibold leading-tight text-white md:text-4xl">
+                Planos Arquitectónicos
+              </span>
+              <span className="mt-4 text-base leading-7 text-slate-200">
+                Dirigido a: estudios de arquitectura/ingeniería e interiorismo o profesionales independientes de la
+                arquitectura/ingeniería.
+              </span>
+              <span className="mt-auto pt-8">
+                <span className="inline-flex rounded bg-datum-cyan px-6 py-3 font-semibold text-datum-ink">
+                  Reservar
+                </span>
+              </span>
+            </button>
+
+            <button
+              aria-selected={isBasic}
+              className={`flex min-h-[320px] flex-col rounded-2xl border p-7 text-left transition md:p-9 ${
+                isBasic
+                  ? "border-datum-cyan bg-datum-panel/90 shadow-glow"
+                  : "border-datum-line bg-datum-ink/70 hover:border-datum-cyan"
+              }`}
+              onClick={() => selectMode("basic")}
+              role="tab"
+              type="button"
+            >
+              <span className="self-start rounded-full border border-datum-cyan/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-datum-cyan">
+                Servicio Basic
+              </span>
+              <span className="mt-5 text-3xl font-semibold leading-tight text-white md:text-4xl">
+                Planos Básicos
+              </span>
+              <span className="mt-4 text-base leading-7 text-slate-200">
+                Dirigido a: agencias inmobiliarias, pequeñas empresas de reforma y particulares.
+              </span>
+              <span className="mt-auto pt-8">
+                <span className="inline-flex rounded border border-datum-cyan px-6 py-3 font-semibold text-datum-cyan">
+                  Reservar
+                </span>
+              </span>
+            </button>
           </div>
         </div>
       </header>
@@ -349,12 +418,13 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
       <main className="px-4 py-10 md:px-8 md:py-16" id="reserva">
         <div className="mx-auto mb-8 max-w-7xl">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-datum-cyan">
-            Reserva online
+            {isBasic ? "Servicio Basic · Reserva online" : "Servicio premium · Reserva online"}
           </p>
           <h2 className="mt-3 text-3xl font-semibold text-white md:text-4xl">
-            Reserva tu medición láser 3D
+            {isBasic ? "Planos Básicos" : "Reserva tu medición premium"}
           </h2>
         </div>
+        {isBasic ? <BasicServiceInfo onShowPremium={() => selectMode("premium")} /> : null}
 
         <section
           className={`mx-auto grid max-w-7xl gap-6 ${
@@ -438,7 +508,7 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
           <div className="mt-8 flex flex-wrap justify-between gap-3">
             <button
               className="rounded border border-datum-line px-5 py-3 text-slate-100 transition hover:border-datum-cyan disabled:opacity-40"
-              disabled={step === 0}
+              disabled={step === firstStep}
               onClick={goBack}
               type="button"
             >
@@ -477,7 +547,7 @@ export default function BookingFlow({ reviews }: { reviews?: ReactNode }) {
           <dl className="mt-5 space-y-3 text-sm">
             <SummaryLine label={form.serviceId === "facades" ? "Superficie equivalente" : "Superficie"} value={`${form.surface || 0} m²`} />
             <SummaryLine label="Rango" value={quote.rangeLabel || "Pendiente"} />
-            <SummaryLine label="Extras de representación" value={`${additionalCount}`} />
+            {!isBasic ? <SummaryLine label="Extras de representación" value={`${additionalCount}`} /> : null}
             <SummaryLine label="Base imponible" value={formatCurrency(quote.taxableBase)} />
             <SummaryLine label="IVA 21%" value={formatCurrency(quote.vat)} />
             <SummaryLine label="Total" value={formatCurrency(quote.total)} strong />
@@ -534,7 +604,7 @@ function StepServices({
     <section>
       <h2 className="text-2xl font-semibold">Elige tu servicio</h2>
       <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {Object.entries(services).map(([id, service]) => (
+        {premiumServiceIds.map((id) => [id, services[id]] as const).map(([id, service]) => (
           <button
             className={`rounded-lg border p-5 text-left transition ${
               value === id
@@ -594,7 +664,8 @@ function StepFeatures({
   unitPrice: number;
   onChange: (update: Partial<ReservationInput>) => void;
 }) {
-  const showRepresentationCounts = form.serviceId !== "point_cloud" && form.serviceId !== "facades";
+  const showRepresentationCounts =
+    form.serviceId !== "point_cloud" && form.serviceId !== "facades" && form.serviceId !== "basic";
   const isFacades = form.serviceId === "facades";
   const showElevationAndSectionCounts = form.serviceId === "plans_2d";
 
@@ -618,7 +689,7 @@ function StepFeatures({
         <div className="mt-5 rounded border border-datum-cyan bg-datum-cyan/10 p-5">
           <p className="font-semibold text-white">Presupuesto personalizado</p>
           <p className="mt-2 text-slate-200">
-            Para inmuebles superiores a {MAX_BOOKABLE_SURFACE_LABEL} m², el presupuesto se realizará de
+            Para inmuebles superiores a {maxBookableSurfaceLabel(form.serviceId)} m², el presupuesto se realizará de
             forma personalizada. Contáctanos en info@medicionesdatum.es.
           </p>
         </div>
@@ -979,8 +1050,8 @@ function StepPayment({
           <SummaryLine label="Servicio" value={services[form.serviceId].name} />
           <SummaryLine label={form.serviceId === "facades" ? "Superficie equivalente" : "Superficie"} value={`${form.surface} m²`} />
           <SummaryLine label="Rango" value={quote.rangeLabel} />
-          <SummaryLine label="Extras de representación" value={`${additionalCount}`} />
-          {form.serviceId !== "point_cloud" && form.serviceId !== "facades" ? (
+          {form.serviceId !== "basic" ? <SummaryLine label="Extras de representación" value={`${additionalCount}`} /> : null}
+          {form.serviceId !== "point_cloud" && form.serviceId !== "facades" && form.serviceId !== "basic" ? (
             <SummaryLine label="Representación" value={form.representation === "geometria_real" ? "Geometría real" : "Representación ortogonalizada"} />
           ) : null}
           <SummaryLine label="Fecha y hora" value={`${form.visitDate} ${form.visitTime}`} />

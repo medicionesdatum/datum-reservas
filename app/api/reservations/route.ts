@@ -3,7 +3,7 @@ import { findUsableDiscount, normalizeDiscountCode } from "@/lib/discount-codes"
 import { sendReservationEmail } from "@/lib/email";
 import { expirePendingReservations, paymentExpirationFrom } from "@/lib/pending-reservations";
 import { adminPendingReservationEmail, notificationEmails } from "@/lib/reservation-emails";
-import { calculateQuote, getPriceRange, services } from "@/lib/pricing";
+import { calculateQuote, getServiceRange, services } from "@/lib/pricing";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { parseReservationInput } from "@/lib/reservation-validation";
 import { ConfigurationError, getBookingMode } from "@/lib/runtime-config";
@@ -76,12 +76,12 @@ export async function POST(request: Request) {
       }
     }
 
-    const range = getPriceRange(input.surface);
+    const range = getServiceRange(input.serviceId, input.surface);
     const additionalCount =
       Math.max(0, input.additionalPlans ?? 0) +
       Math.max(0, input.serviceId === "plans_2d" ? (input.additionalSections ?? 0) : 0) +
       Math.max(0, input.serviceId === "plans_2d" ? (input.additionalElevations ?? 0) : 0);
-    const subtotal = range ? range.prices[input.serviceId] + additionalCount * range.additional : 0;
+    const subtotal = range ? range.price + additionalCount * range.additional : 0;
     const discount = await findUsableDiscount(input.couponCode, subtotal, input.email);
     const quote = calculateQuote({ ...input, discount });
     const reservationId = crypto.randomUUID();

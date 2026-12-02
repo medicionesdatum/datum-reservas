@@ -50,7 +50,7 @@ const serviceGuide = [
   },
   {
     need: "Necesitas planos del estado actual para un proyecto, licencia o reforma",
-    service: "Planos 2D Estado Actual"
+    service: "Planos 2D completos"
   },
   {
     need: "Quieres un modelo tridimensional listo para trabajar en Revit",
@@ -371,7 +371,7 @@ export default function ServicesPage() {
                 <tbody className="divide-y divide-datum-line bg-white/[0.025] text-slate-300">
                   <SpecRow service="Nube de Puntos 3D" technology="PinPoint" formats="E57 / RCP" delivery="1-2 días hábiles" />
                   <SpecRow service="Planos 2D solo planta" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
-                  <SpecRow service="Planos 2D Estado Actual" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
+                  <SpecRow service="Planos 2D completos" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
                   <SpecRow service="Modelo 3D Revit" technology="Revit" formats="E57 / RCP / RVT-IFC / DXF-DWG / PDF" delivery="3-5 días hábiles" />
                 </tbody>
               </table>

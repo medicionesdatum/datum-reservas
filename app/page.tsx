@@ -104,10 +104,11 @@ export default function Home() {
           completar datos de contacto y pagar un depósito mediante Square.
         </p>
         <p>
-          Los servicios disponibles son Nube de Puntos 3D, Planos 2D solo planta,
-          Planos 2D Estado Actual y Modelo 3D Revit. Para inmuebles fuera de
-          Madrid ciudad o superficies superiores a 1.000 m², el usuario debe contactar con DATUM
-          para recibir una propuesta personalizada.
+          Los servicios disponibles son Planos Básicos (plano de planta sencillo para
+          inmobiliarias, reformas y particulares), Planos 2D solo planta, Planos 2D completos,
+          Modelo 3D Revit, Solo fachadas y Nube de Puntos 3D. Para inmuebles fuera de
+          Madrid ciudad o superficies superiores a 1.000 m² (500 m² en Planos Básicos), el usuario
+          debe contactar con DATUM para recibir una propuesta personalizada.
         </p>
       </section>
     </>

@@ -336,6 +336,7 @@ function statusLabel(value: unknown) {
 function serviceLabel(value: unknown) {
   const labels: Record<string, string> = {
     point_cloud: "Nube de Puntos 3D",
+    basic: "Planos Básicos",
     plans_floor: "Planos 2D solo planta",
     facades: "Solo fachadas",
     plans_2d: "Planos 2D Estado Actual",

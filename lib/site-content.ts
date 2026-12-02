@@ -110,7 +110,7 @@ export const servicesForAgents = [
     delivery: "2-3 días hábiles"
   },
   {
-    name: "Planos 2D Estado Actual",
+    name: "Planos 2D completos",
     summary:
       "Nube de puntos E57 y RCP, plantas acotadas con superficies por estancia, secciones y alzados. Entrega en DXF/DWG editable y PDF.",
     delivery: "2-3 días hábiles"
@@ -156,7 +156,7 @@ export const serviceDetails = [
   },
   {
     id: "plans-2d",
-    name: "Planos 2D Estado Actual",
+    name: "Planos 2D completos",
     summary:
       "Delineamos plantas acotadas con superficies por estancia, secciones y alzados de fachada. Está pensado para proyectos, licencias y reformas que necesitan documentación fiable del estado actual.",
     formats: "E57 · RCP · DXF/DWG · PDF",

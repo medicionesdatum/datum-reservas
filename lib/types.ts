@@ -1,4 +1,4 @@
-export type ServiceId = "point_cloud" | "plans_floor" | "facades" | "plans_2d" | "revit_3d";
+export type ServiceId = "basic" | "point_cloud" | "plans_floor" | "facades" | "plans_2d" | "revit_3d";
 
 export type RepresentationType =
   | "geometria_real"

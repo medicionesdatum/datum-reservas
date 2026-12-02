@@ -40,7 +40,7 @@ Raw point cloud in E57 universal format and RCP Recap, compatible with Revit and
 
 Point cloud service plus a measured floor plan with room surfaces. Delivery in editable DXF/DWG plus PDF. Includes 1 floor plan; no section or elevation. Delivery: 2-3 business days.
 
-### Planos 2D Estado Actual
+### Planos 2D completos
 
 Point cloud service plus measured floor plans with room surfaces, sections and facade elevations. Delivery in editable DXF/DWG plus PDF. Includes 1 floor plan, 1 section and 1 facade elevation. Delivery: 2-3 business days.
 

@@ -40,11 +40,11 @@ export function PlanosInfoBlocks() {
         </article>
 
         <article className="rounded-xl border border-datum-line bg-white/5 p-7 md:p-9">
-          <h2 className="text-2xl font-semibold text-white">¿Eres estudio de arquitectura o interiorismo?</h2>
+          <h2 className="text-2xl font-semibold text-white">¿Eres estudio de arquitectura, ingeniería o interiorismo?</h2>
           <p className="mt-4 leading-7 text-slate-300">
             Entregamos los planos con la plantilla, las capas y el estilo propios de DATUM. Si tu estudio trabaja
-            con los suyos, dínoslo: nos adaptamos a vuestra forma de trabajar y os pasamos un presupuesto ajustado
-            a lo que necesitáis.
+            con los suyos, dínoslo: nos adaptamos a tu forma de trabajar y te pasamos un presupuesto ajustado a lo
+            que necesites.
           </p>
           <p className="mt-4 leading-7 text-slate-300">
             <a className="text-datum-cyan underline underline-offset-4 hover:text-cyan-200" href={studioMailto}>
