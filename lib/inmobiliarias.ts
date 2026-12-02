@@ -63,3 +63,41 @@ export function parseInmobiliariaUpdate(
 
   return { data: { visitada: input.visitada, fecha_visita: fechaVisita, notas } };
 }
+
+export type ContactLevel = "completo" | "parcial" | "ninguno";
+
+/** Qué datos de contacto hay de una agencia: sirve para saber qué pedir en la visita. */
+export function contactInfo(item: Pick<Inmobiliaria, "email" | "telefono">) {
+  const hasEmail = Boolean(item.email?.trim());
+  const hasPhone = Boolean(item.telefono?.trim());
+  const level: ContactLevel = hasEmail && hasPhone ? "completo" : hasEmail || hasPhone ? "parcial" : "ninguno";
+  return { hasEmail, hasPhone, level };
+}
+
+/** Distancia en metros entre dos puntos (fórmula de Haversine). */
+export function distanceMeters(aLat: number, aLon: number, bLat: number, bLon: number) {
+  const toRad = Math.PI / 180;
+  const dLat = (bLat - aLat) * toRad;
+  const dLon = (bLon - aLon) * toRad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(aLat * toRad) * Math.cos(bLat * toRad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/** Agencias a menos de `radiusMeters` del punto, de la más cercana a la más lejana. */
+export function nearbyInmobiliarias<T extends Pick<Inmobiliaria, "lat" | "lon">>(
+  items: T[],
+  lat: number,
+  lon: number,
+  radiusMeters: number
+) {
+  return items
+    .map((item) => ({ item, distance: distanceMeters(lat, lon, item.lat, item.lon) }))
+    .filter((entry) => entry.distance <= radiusMeters)
+    .sort((a, b) => a.distance - b.distance);
+}
+
+export function formatDistance(meters: number) {
+  return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
+}
