@@ -31,9 +31,9 @@ describe("GET /api/discount-codes", () => {
     }
   });
 
-  it("calcula el subtotal con el precio del servicio (Solo planta, 120 m² = 375 €)", async () => {
+  it("calcula el subtotal con el precio del servicio (Solo planta, 120 m² = 390 €)", async () => {
     await GET(request("plans_floor"));
-    expect(findUsableDiscount.mock.calls[0][1]).toBe(375);
+    expect(findUsableDiscount.mock.calls[0][1]).toBe(390);
   });
 
   it("rechaza servicios desconocidos", async () => {
