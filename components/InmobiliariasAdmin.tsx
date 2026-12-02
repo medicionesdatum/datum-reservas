@@ -3,15 +3,32 @@
 import "leaflet/dist/leaflet.css";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CircleMarker, Map as LeafletMap } from "leaflet";
-import { MAX_NOTAS_LENGTH, type Inmobiliaria } from "@/lib/inmobiliarias";
+import type { Circle, CircleMarker, LayerGroup, Map as LeafletMap } from "leaflet";
+import {
+  MAX_NOTAS_LENGTH,
+  contactInfo,
+  formatDistance,
+  nearbyInmobiliarias,
+  type ContactLevel,
+  type Inmobiliaria
+} from "@/lib/inmobiliarias";
 
 type Filter = "todas" | "pendientes" | "visitadas";
+type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
+type Place = { lat: number; lon: number; label: string };
 type Status = "loading" | "unauthorized" | "error" | "ready";
 
 const COLOR_PENDING = "#f0a020";
 const COLOR_VISITED = "#1fb35a";
 const MADRID_CENTER: [number, number] = [40.4168, -3.7038];
+const RADIUS_OPTIONS = [500, 1000, 2000, 3000];
+
+// Borde del punto según los datos de contacto que tenemos.
+const CONTACT_STYLE: Record<ContactLevel, { color: string; weight: number; dashArray?: string; label: string }> = {
+  completo: { color: "#00C8FF", weight: 3, label: "Teléfono y email" },
+  parcial: { color: "#ffffff", weight: 2, label: "Solo uno de los dos" },
+  ninguno: { color: "#ff4d4d", weight: 3, dashArray: "3 3", label: "Sin teléfono ni email" }
+};
 
 function todayValue() {
   return new Date().toISOString().slice(0, 10);
@@ -31,6 +48,14 @@ export default function InmobiliariasAdmin() {
   const [district, setDistrict] = useState("");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [contactFilter, setContactFilter] = useState<ContactFilter>("todos");
+  const [addressQuery, setAddressQuery] = useState("");
+  const [radius, setRadius] = useState(1000);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const placeLayerRef = useRef<LayerGroup | null>(null);
+  const radiusCircleRef = useRef<Circle | null>(null);
 
   const mapElement = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -70,18 +95,58 @@ export default function InmobiliariasAdmin() {
     [items]
   );
 
-  const filtered = useMemo(() => {
+  const { filtered, distances } = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return items.filter((item) => {
+    const matches = (item: Inmobiliaria) => {
       if (filter === "pendientes" && item.visitada) return false;
       if (filter === "visitadas" && !item.visitada) return false;
       if (district && item.distrito !== district) return false;
+      const contact = contactInfo(item);
+      if (contactFilter === "ninguno" && contact.level !== "ninguno") return false;
+      if (contactFilter === "sin_telefono" && contact.hasPhone) return false;
+      if (contactFilter === "sin_email" && contact.hasEmail) return false;
       if (!text) return true;
       return [item.nombre, item.direccion, item.distrito, item.codigo_postal]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(text));
-    });
-  }, [items, filter, district, query]);
+    };
+    if (!place) return { filtered: items.filter(matches), distances: new Map<string, number>() };
+    // Con una dirección buscada: solo las agencias cercanas, de la más próxima a la más lejana.
+    const near = nearbyInmobiliarias(items, place.lat, place.lon, radius).filter((entry) => matches(entry.item));
+    return {
+      filtered: near.map((entry) => entry.item),
+      distances: new Map(near.map((entry) => [entry.item.id, entry.distance]))
+    };
+  }, [items, filter, district, query, contactFilter, place, radius]);
+
+  async function searchAddress() {
+    const text = addressQuery.trim();
+    if (text.length < 4) {
+      setSearchError("Escribe una dirección (calle y número).");
+      return;
+    }
+    setSearching(true);
+    setSearchError("");
+    try {
+      const response = await fetch(`/api/admin/geocode?q=${encodeURIComponent(text)}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) {
+        setSearchError(payload.error ?? "No se pudo buscar la dirección.");
+        return;
+      }
+      setSelectedId(null);
+      setPlace({ lat: payload.lat, lon: payload.lon, label: payload.label });
+    } catch {
+      setSearchError("No se pudo conectar. Inténtalo de nuevo.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function clearPlace() {
+    setPlace(null);
+    setSearchError("");
+  }
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const visitedCount = items.filter((item) => item.visitada).length;
@@ -124,10 +189,13 @@ export default function InmobiliariasAdmin() {
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current.clear();
       for (const item of filtered) {
+        const contact = CONTACT_STYLE[contactInfo(item).level];
+        const isSelected = item.id === selectedId;
         const marker = L.circleMarker([item.lat, item.lon], {
-          radius: item.id === selectedId ? 10 : 7,
-          color: "#ffffff",
-          weight: item.id === selectedId ? 3 : 1,
+          radius: isSelected ? 11 : 8,
+          color: isSelected ? "#ffffff" : contact.color,
+          weight: isSelected ? 4 : contact.weight,
+          dashArray: isSelected ? undefined : contact.dashArray,
           fillColor: item.visitada ? COLOR_VISITED : COLOR_PENDING,
           fillOpacity: 0.95
         }).addTo(map);
@@ -140,6 +208,40 @@ export default function InmobiliariasAdmin() {
       cancelled = true;
     };
   }, [filtered, mapReady, selectedId]);
+
+  // Pinta la dirección buscada y el radio; ajusta el mapa para ver las agencias cercanas.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    let cancelled = false;
+    void import("leaflet").then((L) => {
+      if (cancelled) return;
+      placeLayerRef.current?.remove();
+      placeLayerRef.current = null;
+      radiusCircleRef.current = null;
+      if (!place) return;
+      const circle = L.circle([place.lat, place.lon], {
+        radius,
+        color: "#4da3ff",
+        weight: 2,
+        fillColor: "#4da3ff",
+        fillOpacity: 0.08
+      });
+      const pin = L.circleMarker([place.lat, place.lon], {
+        radius: 9,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#2563eb",
+        fillOpacity: 1
+      }).bindTooltip(place.label, { permanent: false });
+      placeLayerRef.current = L.layerGroup([circle, pin]).addTo(map);
+      radiusCircleRef.current = circle;
+      map.fitBounds(circle.getBounds(), { padding: [30, 30] });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [place, radius, mapReady]);
 
   function focusItem(item: Inmobiliaria) {
     setSelectedId(item.id);
@@ -188,6 +290,53 @@ export default function InmobiliariasAdmin() {
             <p className="text-xs text-slate-400">
               {visitedCount} de {items.length} visitadas · {filtered.length} en pantalla
             </p>
+            <div className="rounded border border-datum-line bg-[#07111e] p-2">
+              <label className="block text-xs text-slate-400" htmlFor="direccion-cercanas">
+                Agencias cerca de una dirección
+              </label>
+              <form
+                className="mt-1 flex gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void searchAddress();
+                }}
+              >
+                <input
+                  className="min-w-0 flex-1 rounded border border-datum-line bg-[#091827] px-2 py-2 text-sm text-white"
+                  id="direccion-cercanas"
+                  onChange={(event) => setAddressQuery(event.target.value)}
+                  placeholder="Calle y número (Madrid)"
+                  value={addressQuery}
+                />
+                <button
+                  className="rounded bg-datum-cyan px-3 py-2 text-sm font-semibold text-datum-ink disabled:opacity-60"
+                  disabled={searching}
+                  type="submit"
+                >
+                  {searching ? "…" : "Buscar"}
+                </button>
+              </form>
+              <div className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+                <label htmlFor="radio-cercanas">Radio</label>
+                <select
+                  className="rounded border border-datum-line bg-[#091827] px-2 py-1 text-white"
+                  id="radio-cercanas"
+                  onChange={(event) => setRadius(Number(event.target.value))}
+                  value={radius}
+                >
+                  {RADIUS_OPTIONS.map((meters) => (
+                    <option key={meters} value={meters}>{meters < 1000 ? `${meters} m` : `${meters / 1000} km`}</option>
+                  ))}
+                </select>
+                {place ? <button className="ml-auto text-datum-cyan" onClick={clearPlace} type="button">Quitar búsqueda</button> : null}
+              </div>
+              {searchError ? <p className="mt-1 text-xs text-red-300" role="alert">{searchError}</p> : null}
+              {place ? (
+                <p className="mt-1 text-xs text-slate-400">
+                  {filtered.length} {filtered.length === 1 ? "agencia" : "agencias"} a menos de {radius < 1000 ? `${radius} m` : `${radius / 1000} km`} de: {place.label}
+                </p>
+              ) : null}
+            </div>
             <input
               aria-label="Buscar agencia"
               className="w-full rounded border border-datum-line bg-[#07111e] px-3 py-2 text-sm text-white"
@@ -216,9 +365,34 @@ export default function InmobiliariasAdmin() {
                 {districts.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </div>
-            <div className="flex items-center gap-4 text-xs text-slate-300">
-              <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR_PENDING }} />Por visitar</span>
-              <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR_VISITED }} />Visitada</span>
+            <select
+              aria-label="Datos de contacto"
+              className="w-full rounded border border-datum-line bg-[#07111e] px-2 py-2 text-sm text-white"
+              onChange={(event) => setContactFilter(event.target.value as ContactFilter)}
+              value={contactFilter}
+            >
+              <option value="todos">Todos los datos de contacto</option>
+              <option value="ninguno">Sin teléfono ni email (pedirlos)</option>
+              <option value="sin_telefono">Sin teléfono</option>
+              <option value="sin_email">Sin email</option>
+            </select>
+            <div className="space-y-1 text-xs text-slate-300">
+              <div className="flex items-center gap-4">
+                <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR_PENDING }} />Por visitar</span>
+                <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR_VISITED }} />Visitada</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-slate-400">Borde:</span>
+                {(Object.keys(CONTACT_STYLE) as ContactLevel[]).map((level) => (
+                  <span className="flex items-center gap-1" key={level}>
+                    <span
+                      className="inline-block h-3 w-3 rounded-full bg-slate-600"
+                      style={{ border: `2px ${CONTACT_STYLE[level].dashArray ? "dashed" : "solid"} ${CONTACT_STYLE[level].color}` }}
+                    />
+                    {CONTACT_STYLE[level].label}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto border-t border-datum-line">
@@ -235,6 +409,7 @@ export default function InmobiliariasAdmin() {
                     <span className="block text-xs text-slate-400">
                       {[item.direccion, item.distrito].filter(Boolean).join(" · ")}
                     </span>
+                    <ContactBadges item={item} distance={distances.get(item.id)} />
                     {item.visitada ? <span className="block text-xs text-emerald-300">Visitada {formatDate(item.fecha_visita)}</span> : null}
                   </span>
                 </button>
@@ -256,6 +431,19 @@ export default function InmobiliariasAdmin() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+function ContactBadges({ item, distance }: { item: Inmobiliaria; distance?: number }) {
+  const contact = contactInfo(item);
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+      {distance !== undefined ? <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-blue-200">{formatDistance(distance)}</span> : null}
+      {contact.hasPhone ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">Tel</span> : null}
+      {contact.hasEmail ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">Email</span> : null}
+      {contact.level === "ninguno" ? <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-red-200">Sin datos: pedirlos</span> : null}
+      {contact.level === "parcial" ? <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-200">Falta {contact.hasPhone ? "email" : "teléfono"}</span> : null}
+    </span>
   );
 }
 

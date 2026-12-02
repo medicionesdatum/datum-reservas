@@ -27,3 +27,40 @@ describe("parseInmobiliariaUpdate", () => {
     expect(parseInmobiliariaUpdate({ visitada: false, notas: "x".repeat(MAX_NOTAS_LENGTH + 1) }, today).error).toMatch(/1000/);
   });
 });
+
+import { contactInfo, distanceMeters, formatDistance, nearbyInmobiliarias } from "@/lib/inmobiliarias";
+
+describe("contactInfo", () => {
+  it("distingue datos completos, parciales y ninguno", () => {
+    expect(contactInfo({ email: "a@b.es", telefono: "+34600000000" }).level).toBe("completo");
+    expect(contactInfo({ email: null, telefono: "+34600000000" })).toEqual({ hasEmail: false, hasPhone: true, level: "parcial" });
+    expect(contactInfo({ email: "a@b.es", telefono: " " }).level).toBe("parcial");
+    expect(contactInfo({ email: null, telefono: null }).level).toBe("ninguno");
+  });
+});
+
+describe("cercanía", () => {
+  const sol = { lat: 40.4169, lon: -3.7035 };
+  it("calcula distancias razonables", () => {
+    expect(distanceMeters(sol.lat, sol.lon, sol.lat, sol.lon)).toBe(0);
+    // Puerta del Sol - Plaza de Cibeles: unos 1,3 km
+    const d = distanceMeters(sol.lat, sol.lon, 40.4193, -3.6931);
+    expect(d).toBeGreaterThan(800);
+    expect(d).toBeLessThan(1200);
+  });
+
+  it("filtra por radio y ordena de cerca a lejos", () => {
+    const items = [
+      { id: "lejos", lat: 40.45, lon: -3.69 },
+      { id: "cerca", lat: 40.4175, lon: -3.7035 },
+      { id: "medio", lat: 40.4215, lon: -3.7035 }
+    ];
+    const result = nearbyInmobiliarias(items, sol.lat, sol.lon, 1000);
+    expect(result.map((entry) => entry.item.id)).toEqual(["cerca", "medio"]);
+  });
+
+  it("formatea la distancia", () => {
+    expect(formatDistance(347)).toBe("350 m");
+    expect(formatDistance(1260)).toBe("1,3 km");
+  });
+});
