@@ -50,6 +50,21 @@ export function verifyAdminSessionToken(token: string, credentialMarker: string,
   }
 }
 
+/**
+ * Lee el correo del token SIN comprobar la firma. Solo sirve para elegir contra qué
+ * clave verificarlo después con verifyAdminSessionToken; nunca para autorizar.
+ */
+export function peekAdminSessionEmail(token: string) {
+  try {
+    const [payload] = token.split(".");
+    if (!payload) return null;
+    const [email] = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return typeof email === "string" ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readAdminSessionCookie(request: Request) {
   const cookies = request.headers.get("cookie")?.split(";") ?? [];
   for (const cookie of cookies) {

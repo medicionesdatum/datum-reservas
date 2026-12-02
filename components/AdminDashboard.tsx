@@ -78,7 +78,7 @@ type DiscountCode = {
   created_at?: string;
 };
 
-type AdminView = "resumen" | "calendario" | "reservas" | "clientes" | "descuentos" | "blog" | "resenas" | "seguridad";
+type AdminView = "resumen" | "calendario" | "reservas" | "clientes" | "descuentos" | "blog" | "resenas" | "equipo" | "seguridad";
 
 const statuses = [
   "nueva_solicitud", "pendiente_de_pago", "deposito_pagado", "reserva_confirmada",
@@ -103,6 +103,7 @@ const viewLabels: { id: AdminView; label: string; short: string }[] = [
   { id: "descuentos", label: "Descuentos", short: "%" },
   { id: "blog", label: "Blog", short: "B" },
   { id: "resenas", label: "Reseñas", short: "G" },
+  { id: "equipo", label: "Equipo", short: "E" },
   { id: "seguridad", label: "Cambiar clave", short: "K" }
 ];
 
@@ -132,6 +133,16 @@ export default function AdminDashboard() {
     setIsLoading(true);
     setMessage("");
     const headers: Record<string, string> = viaSession ? {} : { "x-admin-email": email, "x-admin-password": password };
+    if (!viaSession) {
+      // Un compañero con acceso limitado no ve el panel: entra directo al mapa de inmobiliarias.
+      const login = await fetch("/api/admin/session", { method: "POST", headers }).catch(() => null);
+      const info = login?.ok ? await login.json().catch(() => null) : null;
+      if (info?.role === "equipo") {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = "/admin/inmobiliarias";
+        return;
+      }
+    }
     const [reservationResponse, blockResponse, discountResponse, blogResponse] = await Promise.all([
       fetch("/api/admin/reservations", { headers }),
       fetch("/api/admin/blocked-slots", { headers }),
@@ -170,6 +181,11 @@ export default function AdminDashboard() {
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (cancelled || !payload?.email) return;
+        if (payload.role === "equipo") {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.href = "/admin/inmobiliarias";
+          return;
+        }
         setEmail(payload.email);
         return loadDashboard(true);
       })
@@ -349,6 +365,7 @@ export default function AdminDashboard() {
         {view === "descuentos" ? <DiscountCodesView discountCodes={discountCodes} onCreate={createDiscountCode} onUpdate={updateDiscountCode} onDelete={deleteDiscountCode} /> : null}
         {view === "blog" ? <AdminBlogView posts={blogPosts} email={email} password={password} onPostsChange={setBlogPosts} setMessage={setMessage} /> : null}
         {view === "resenas" ? <AdminReviewsView email={email} password={password} setMessage={setMessage} /> : null}
+        {view === "equipo" ? <TeamView email={email} password={password} setMessage={setMessage} /> : null}
         {view === "seguridad" ? <PasswordChangeView email={email} password={password} onPasswordChanged={setPassword} /> : null}
       </main>
     </div>
@@ -447,6 +464,133 @@ function PasswordChangeView({ email, password, onPasswordChanged }: { email: str
       <button className="mt-5 w-full rounded bg-datum-cyan px-5 py-3 font-semibold text-datum-ink disabled:opacity-50" disabled={isSaving || !newPassword || !confirmation} onClick={submit} type="button">{isSaving ? "Guardando..." : "Guardar nueva clave"}</button>
       {feedback ? <p className={`mt-4 text-sm ${feedback.ok ? "text-emerald-300" : "text-red-200"}`} role="status">{feedback.text}</p> : null}
     </section>
+  );
+}
+
+function TeamView({ email, password, setMessage }: { email: string; password: string; setMessage: (message: string) => void }) {
+  type Member = { email: string; nombre: string; activo: boolean; created_at: string };
+  const headers = { "Content-Type": "application/json", "x-admin-email": email, "x-admin-password": password };
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [tableMissing, setTableMissing] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [resetFor, setResetFor] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+
+  async function reload() {
+    const response = await fetch("/api/admin/equipo", { headers, cache: "no-store" });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok) {
+      setMembers(payload.members ?? []);
+      setTableMissing(Boolean(payload.tableMissing));
+    }
+    setLoaded(true);
+  }
+
+  useEffect(() => {
+    // Carga inicial de la lista de compañeros.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function create() {
+    setIsSaving(true);
+    setFeedback(null);
+    const response = await fetch("/api/admin/equipo", { method: "POST", headers, body: JSON.stringify({ email: newEmail, nombre: newName, password: newPassword }) });
+    const payload = await response.json().catch(() => ({}));
+    setIsSaving(false);
+    if (!response.ok) {
+      setFeedback({ ok: false, text: payload.error ?? "No se pudo crear el acceso." });
+      return;
+    }
+    setFeedback({ ok: true, text: `Acceso creado para ${newEmail.trim().toLowerCase()}. Pásale la clave por un canal privado.` });
+    setNewEmail("");
+    setNewName("");
+    setNewPassword("");
+    await reload();
+  }
+
+  async function patch(memberEmail: string, body: Record<string, unknown>, okText: string) {
+    const response = await fetch(`/api/admin/equipo?email=${encodeURIComponent(memberEmail)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setMessage(payload.error ?? "No se pudo guardar el cambio.");
+      return false;
+    }
+    setMessage(okText);
+    await reload();
+    return true;
+  }
+
+  async function remove(memberEmail: string) {
+    if (!window.confirm(`¿Eliminar el acceso de ${memberEmail}? Dejará de poder entrar.`)) return;
+    const response = await fetch(`/api/admin/equipo?email=${encodeURIComponent(memberEmail)}`, { method: "DELETE", headers });
+    if (!response.ok) {
+      setMessage("No se pudo eliminar el acceso.");
+      return;
+    }
+    setMessage(`Acceso de ${memberEmail} eliminado.`);
+    await reload();
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <section className="rounded border border-datum-line bg-datum-panel p-6">
+        <h2 className="text-xl font-semibold">Compañeros con acceso limitado</h2>
+        <p className="mt-2 text-sm text-slate-400">Pueden ver y editar el mapa de inmobiliarias y las visitas. No ven reservas, pagos, descuentos ni el blog.</p>
+        {tableMissing ? <p className="mt-4 rounded border border-amber-400/40 p-3 text-sm text-amber-200">Falta ejecutar la migración admin_equipo en Supabase.</p> : null}
+        <ul className="mt-5 divide-y divide-datum-line">
+          {loaded && members.length === 0 ? <li className="py-4 text-sm text-slate-400">Todavía no hay compañeros.</li> : null}
+          {members.map((member) => (
+            <li className="py-4" key={member.email}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium">{member.nombre || member.email}</p>
+                  <p className="text-xs text-slate-400">{member.email}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`rounded px-2 py-1 ${member.activo ? "bg-emerald-400/15 text-emerald-200" : "bg-red-400/15 text-red-200"}`}>{member.activo ? "Activo" : "Desactivado"}</span>
+                  <button className="rounded border border-datum-line px-3 py-1.5 text-slate-200 hover:border-datum-cyan" onClick={() => patch(member.email, { activo: !member.activo }, member.activo ? "Acceso desactivado." : "Acceso activado.")} type="button">{member.activo ? "Desactivar" : "Activar"}</button>
+                  <button className="rounded border border-datum-line px-3 py-1.5 text-slate-200 hover:border-datum-cyan" onClick={() => { setResetFor(resetFor === member.email ? "" : member.email); setResetPassword(""); }} type="button">Nueva clave</button>
+                  <button className="rounded border border-red-400/40 px-3 py-1.5 text-red-200 hover:bg-red-400/10" onClick={() => remove(member.email)} type="button">Eliminar</button>
+                </div>
+              </div>
+              {resetFor === member.email ? (
+                <div className="mt-3 max-w-sm">
+                  <PasswordInput autoComplete="new-password" onChange={setResetPassword} value={resetPassword} />
+                  <button className="mt-3 rounded bg-datum-cyan px-4 py-2 text-sm font-semibold text-datum-ink disabled:opacity-50" disabled={resetPassword.length < 12} onClick={async () => { if (await patch(member.email, { password: resetPassword }, "Clave cambiada. Sus sesiones abiertas se han cerrado.")) { setResetFor(""); setResetPassword(""); } }} type="button">Guardar clave</button>
+                  <p className="mt-2 text-xs text-slate-400">Mínimo 12 caracteres.</p>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="h-fit rounded border border-datum-line bg-datum-panel p-6">
+        <h2 className="text-xl font-semibold">Crear acceso</h2>
+        <p className="mt-2 text-sm text-slate-400">Entra desde la misma página de acceso del panel con su correo y esta clave.</p>
+        <label className="mt-5 block">
+          <span className="text-sm text-slate-300">Nombre</span>
+          <input className="mt-2 w-full rounded border border-datum-line bg-[#07111e] px-4 py-3 outline-none focus:border-datum-cyan" maxLength={80} onChange={(event) => setNewName(event.target.value)} value={newName} />
+        </label>
+        <label className="mt-4 block">
+          <span className="text-sm text-slate-300">Correo</span>
+          <input autoComplete="off" className="mt-2 w-full rounded border border-datum-line bg-[#07111e] px-4 py-3 outline-none focus:border-datum-cyan" onChange={(event) => setNewEmail(event.target.value)} type="email" value={newEmail} />
+        </label>
+        <label className="mt-4 block">
+          <span className="text-sm text-slate-300">Clave (mínimo 12 caracteres)</span>
+          <PasswordInput autoComplete="new-password" onChange={setNewPassword} onEnter={create} value={newPassword} />
+        </label>
+        <button className="mt-5 w-full rounded bg-datum-cyan px-5 py-3 font-semibold text-datum-ink disabled:opacity-50" disabled={isSaving || !newEmail || newPassword.length < 12} onClick={create} type="button">{isSaving ? "Creando..." : "Crear acceso"}</button>
+        {feedback ? <p className={`mt-4 text-sm ${feedback.ok ? "text-emerald-300" : "text-red-200"}`} role="status">{feedback.text}</p> : null}
+      </section>
+    </div>
   );
 }
 
