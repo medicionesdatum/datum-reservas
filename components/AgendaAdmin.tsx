@@ -57,6 +57,8 @@ export default function AgendaAdmin() {
   const load = useCallback(async () => {
     setStatus("loading");
     try {
+      // Las dos peticiones salen a la vez; las reservas completas solo las acepta el propietario.
+      const reservasRequest = fetch("/api/admin/reservations", { cache: "no-store" }).catch(() => null);
       const visitasResponse = await fetch("/api/admin/visitas", { cache: "no-store" });
       if (visitasResponse.status === 401) {
         setStatus("unauthorized");
@@ -70,7 +72,7 @@ export default function AgendaAdmin() {
       }
       // Los datos de las reservas web son solo del propietario; el equipo ve únicamente las horas ocupadas.
       const owner = visitasPayload.rol === "admin";
-      const reservasResponse = owner ? await fetch("/api/admin/reservations", { cache: "no-store" }) : null;
+      const reservasResponse = owner ? await reservasRequest : null;
       const reservasPayload = reservasResponse?.ok ? await reservasResponse.json() : { reservations: [] };
       setRol(owner ? "admin" : "equipo");
       setEmail(visitasPayload.email ?? "");
