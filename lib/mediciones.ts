@@ -29,10 +29,12 @@ export type Medicion = {
   responsables: string[];
   responsable_o: boolean;
   notas: string | null;
+  lat: number | null;
+  lon: number | null;
 };
 
 export type MedicionInput = Partial<
-  Omit<Medicion, "id" | "numero" | "sufijo"> & { direccion: string }
+  Omit<Medicion, "id" | "numero" | "sufijo" | "lat" | "lon"> & { direccion: string }
 >;
 
 /** Número tal y como se usa en carpetas y archivos: 091, o 049-B si hay dos con el mismo número. */

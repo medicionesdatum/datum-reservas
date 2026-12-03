@@ -12,6 +12,7 @@ import {
   type ContactLevel,
   type Inmobiliaria
 } from "@/lib/inmobiliarias";
+import { ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
@@ -21,6 +22,8 @@ type Status = "loading" | "unauthorized" | "error" | "ready";
 
 const COLOR_PENDING = "#f0a020";
 const COLOR_VISITED = "#1fb35a";
+const COLOR_MED_PENDING = "#c026d3";
+const COLOR_MED_DONE = "#14b8a6";
 const MADRID_CENTER: [number, number] = [40.4168, -3.7038];
 const RADIUS_OPTIONS = [500, 1000, 2000, 3000];
 
@@ -64,6 +67,11 @@ export default function InmobiliariasAdmin() {
   const mapElement = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<Map<string, CircleMarker>>(new Map());
+  const medMarkersRef = useRef<Map<string, CircleMarker>>(new Map());
+  const [mediciones, setMediciones] = useState<Medicion[]>([]);
+  const [showAgencias, setShowAgencias] = useState(true);
+  const [showMedPending, setShowMedPending] = useState(true);
+  const [showMedDone, setShowMedDone] = useState(true);
   const [mapReady, setMapReady] = useState(false);
 
   const load = useCallback(async () => {
@@ -86,6 +94,14 @@ export default function InmobiliariasAdmin() {
       setMessage("No se pudo conectar. Inténtalo de nuevo.");
       setStatus("error");
     }
+  }, []);
+
+  useEffect(() => {
+    // Las mediciones son una capa opcional: si fallan, el mapa de agencias sigue funcionando.
+    fetch("/api/admin/mediciones", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => setMediciones(payload?.mediciones ?? []))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -155,6 +171,24 @@ export default function InmobiliariasAdmin() {
     setSearchError("");
   }
 
+  const placedMed = useMemo(
+    () => mediciones.filter((m) => m.lat !== null && m.lon !== null && m.estado !== "cancelado"),
+    [mediciones]
+  );
+  const visibleMed = useMemo(
+    () => placedMed.filter((m) => (isPending(m.estado) ? showMedPending : showMedDone)),
+    [placedMed, showMedPending, showMedDone]
+  );
+  const medCounts = useMemo(
+    () => ({
+      pending: placedMed.filter((m) => isPending(m.estado)).length,
+      done: placedMed.filter((m) => !isPending(m.estado)).length,
+      unplaced: mediciones.filter((m) => m.lat === null && isPending(m.estado)).length
+    }),
+    [placedMed, mediciones]
+  );
+  const listedItems = useMemo(() => (showAgencias ? filtered : []), [showAgencias, filtered]);
+
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const visitedCount = items.filter((item) => item.visitada).length;
 
@@ -182,6 +216,7 @@ export default function InmobiliariasAdmin() {
       mapRef.current?.remove();
       mapRef.current = null;
       markersRef.current.clear();
+      medMarkersRef.current.clear();
     },
     []
   );
@@ -195,7 +230,7 @@ export default function InmobiliariasAdmin() {
       if (cancelled) return;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current.clear();
-      for (const item of filtered) {
+      for (const item of listedItems) {
         const contact = CONTACT_STYLE[contactInfo(item).level];
         const isSelected = item.id === selectedId;
         const marker = L.circleMarker([item.lat, item.lon], {
@@ -214,7 +249,48 @@ export default function InmobiliariasAdmin() {
     return () => {
       cancelled = true;
     };
-  }, [filtered, mapReady, selectedId]);
+  }, [listedItems, mapReady, selectedId]);
+
+  // Capa de mediciones: lila las pendientes, verdeazulado las hechas.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    let cancelled = false;
+    void import("leaflet").then((L) => {
+      if (cancelled) return;
+      medMarkersRef.current.forEach((marker) => marker.remove());
+      medMarkersRef.current.clear();
+      for (const m of visibleMed) {
+        const pending = isPending(m.estado);
+        const marker = L.circleMarker([m.lat as number, m.lon as number], {
+          radius: 9,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: pending ? COLOR_MED_PENDING : COLOR_MED_DONE,
+          fillOpacity: 0.95
+        }).addTo(map);
+        const box = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = `Medición ${formatNumero(m)}`;
+        const address = document.createElement("div");
+        address.textContent = m.direccion;
+        const state = document.createElement("div");
+        state.textContent = estadoText(m);
+        box.append(title, address, state);
+        if (m.fecha_entrega) {
+          const due = document.createElement("div");
+          due.textContent = `Entrega: ${formatDate(m.fecha_entrega)}`;
+          box.append(due);
+        }
+        marker.bindPopup(box);
+        marker.bindTooltip(`${formatNumero(m)} · ${m.direccion}`);
+        medMarkersRef.current.set(m.id, marker);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleMed, mapReady]);
 
   // Pinta la dirección buscada y el radio; ajusta el mapa para ver las agencias cercanas.
   useEffect(() => {
@@ -249,6 +325,13 @@ export default function InmobiliariasAdmin() {
       cancelled = true;
     };
   }, [place, radius, mapReady]);
+
+  // Encuadra todas las mediciones visibles, estén donde estén (también fuera de Madrid).
+  function fitMediciones() {
+    const map = mapRef.current;
+    if (!map || visibleMed.length === 0) return;
+    map.fitBounds(visibleMed.map((m) => [m.lat as number, m.lon as number] as [number, number]), { padding: [30, 30], maxZoom: 15 });
+  }
 
   function focusItem(item: Inmobiliaria) {
     setSelectedId(item.id);
@@ -302,6 +385,18 @@ export default function InmobiliariasAdmin() {
           <span aria-hidden="true">{filtersOpen ? "▲" : "▼"}</span>
         </button>
         <aside className="flex w-full shrink-0 flex-col lg:shrink border-b border-datum-line bg-[#091827] lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r">
+          <div className="flex flex-wrap items-center gap-2 border-b border-datum-line p-3 text-xs">
+            <span className="text-slate-400">Capas:</span>
+            <LayerChip checked={showAgencias} color={COLOR_PENDING} label="Inmobiliarias" onChange={setShowAgencias} />
+            <LayerChip checked={showMedPending} color={COLOR_MED_PENDING} label={`Mediciones pendientes (${medCounts.pending})`} onChange={setShowMedPending} />
+            <LayerChip checked={showMedDone} color={COLOR_MED_DONE} label={`Mediciones hechas (${medCounts.done})`} onChange={setShowMedDone} />
+            {visibleMed.length > 0 ? (
+              <button className="rounded-full border border-datum-line px-3 py-1.5 text-datum-cyan hover:border-datum-cyan" onClick={fitMediciones} type="button">
+                Ver todas las mediciones
+              </button>
+            ) : null}
+            {medCounts.unplaced > 0 ? <span className="w-full text-slate-400">{medCounts.unplaced} pendientes sin ubicar en el mapa (dirección sin escribir o no encontrada).</span> : null}
+          </div>
           <div className={`${filtersOpen ? "" : "hidden"} space-y-2 p-3 lg:block`}>
             <p className="text-xs text-slate-400">
               {visitedCount} de {items.length} visitadas · {filtered.length} en pantalla
@@ -422,7 +517,27 @@ export default function InmobiliariasAdmin() {
             </div>
           </div>
           <ul className="max-h-80 min-h-0 overflow-y-auto border-t lg:max-h-none lg:flex-1 border-datum-line">
-            {filtered.map((item) => (
+            {!showAgencias
+              ? visibleMed.map((m) => (
+                  <li key={m.id}>
+                    <button
+                      className="flex w-full items-start gap-2 border-b border-datum-line px-3 py-2 text-left text-sm hover:bg-white/5"
+                      onClick={() => {
+                        mapRef.current?.setView([m.lat as number, m.lon as number], Math.max(mapRef.current.getZoom(), 16));
+                        medMarkersRef.current.get(m.id)?.openPopup();
+                      }}
+                      type="button"
+                    >
+                      <span className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: isPending(m.estado) ? COLOR_MED_PENDING : COLOR_MED_DONE }} />
+                      <span>
+                        <span className="block font-semibold text-white">{formatNumero(m)} · {m.direccion}</span>
+                        <span className="block text-xs text-slate-400">{ESTADO_LABELS[m.estado]}{m.fecha_entrega ? ` · entrega ${formatDate(m.fecha_entrega)}` : ""}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))
+              : null}
+            {listedItems.map((item) => (
               <li key={item.id}>
                 <button
                   className={`flex w-full items-start gap-2 border-b border-datum-line px-3 py-2 text-left text-sm hover:bg-white/5 ${item.id === selectedId ? "bg-white/10" : ""}`}
@@ -441,7 +556,8 @@ export default function InmobiliariasAdmin() {
                 </button>
               </li>
             ))}
-            {filtered.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay agencias con ese filtro.</li> : null}
+            {showAgencias && filtered.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay agencias con ese filtro.</li> : null}
+            {!showAgencias && visibleMed.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay mediciones en las capas activadas.</li> : null}
           </ul>
         </aside>
         <div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:flex-1 lg:shrink">
@@ -457,6 +573,16 @@ export default function InmobiliariasAdmin() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+function LayerChip({ checked, color, label, onChange }: { checked: boolean; color: string; label: string; onChange: (value: boolean) => void }) {
+  return (
+    <label className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 ${checked ? "border-datum-cyan bg-datum-cyan/10 text-white" : "border-datum-line text-slate-400"}`}>
+      <input checked={checked} className="sr-only" onChange={(event) => onChange(event.target.checked)} type="checkbox" />
+      <span className="inline-block h-3 w-3 rounded-full" style={{ background: checked ? color : "transparent", border: `2px solid ${color}` }} />
+      {label}
+    </label>
   );
 }
 
