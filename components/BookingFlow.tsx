@@ -90,6 +90,9 @@ export default function BookingFlow({
   premiumInfo?: ReactNode;
   initialMode?: "premium" | "basic";
 }) {
+  // En la home no hay nada abierto: la reserva y la información premium aparecen al elegir un panel.
+  // Las direcciones de servicio (QR) entran con su panel ya abierto.
+  const [opened, setOpened] = useState(Boolean(initialMode));
   const [step, setStep] = useState(initialMode === "basic" ? 1 : 0);
   const [form, setForm] = useState<ReservationInput>(
     initialMode === "basic" ? { ...initialForm, serviceId: "basic" } : initialForm
@@ -222,8 +225,10 @@ export default function BookingFlow({
     const scrollToBooking = () =>
       document.getElementById("reserva")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+    if (!opened) setOpened(true);
+
     if ((next === "basic") === isBasic) {
-      scrollToBooking();
+      setTimeout(scrollToBooking, 0);
       return;
     }
 
@@ -377,9 +382,9 @@ export default function BookingFlow({
           <h1 className="sr-only">La realidad de tu inmueble, medida con precisión.</h1>
           <div className="grid gap-5 lg:grid-cols-2" role="tablist" aria-label="Elige el tipo de servicio">
             <button
-              aria-selected={!isBasic}
+              aria-selected={opened && !isBasic}
               className={`flex min-h-[320px] flex-col rounded-2xl border p-7 text-left transition md:p-9 ${
-                !isBasic
+                opened && !isBasic
                   ? "border-datum-cyan bg-datum-panel/90 shadow-glow"
                   : "border-datum-line bg-datum-ink/70 hover:border-datum-cyan"
               }`}
@@ -405,9 +410,9 @@ export default function BookingFlow({
             </button>
 
             <button
-              aria-selected={isBasic}
+              aria-selected={opened && isBasic}
               className={`flex min-h-[320px] flex-col rounded-2xl border p-7 text-left transition md:p-9 ${
-                isBasic
+                opened && isBasic
                   ? "border-datum-cyan bg-datum-panel/90 shadow-glow"
                   : "border-datum-line bg-datum-ink/70 hover:border-datum-cyan"
               }`}
@@ -434,6 +439,7 @@ export default function BookingFlow({
         </div>
       </header>
 
+      <div hidden={!opened}>
       <main className="px-4 py-10 md:px-8 md:py-16" id="reserva">
         <div className="mx-auto mb-8 max-w-7xl">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-datum-cyan">
@@ -594,6 +600,7 @@ export default function BookingFlow({
       </main>
 
       {!isBasic ? premiumInfo : null}
+      </div>
       {reviews}
 
       <SiteFooter />
