@@ -3,9 +3,20 @@ import { parseVisitaInput, visitasSolapan } from "@/lib/visitas";
 
 describe("parseVisitaInput", () => {
   it("exige cliente, fecha y hora al crear", () => {
-    expect(parseVisitaInput({ fecha: "2026-12-10", hora: "10:00" }, { create: true }).error).toMatch(/cliente/i);
-    expect(parseVisitaInput({ cliente: "Ana", hora: "10:00" }, { create: true }).error).toMatch(/fecha/i);
-    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10" }, { create: true }).error).toMatch(/hora/i);
+    expect(parseVisitaInput({ fecha: "2026-12-10", hora: "10:00", tecnico: "Dani" }, { create: true }).error).toMatch(/cliente/i);
+    expect(parseVisitaInput({ cliente: "Ana", hora: "10:00", tecnico: "Dani" }, { create: true }).error).toMatch(/fecha/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", tecnico: "Dani" }, { create: true }).error).toMatch(/hora/i);
+  });
+
+  it("exige indicar quién lleva la visita, y que sea alguien del equipo", () => {
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "10:00" }, { create: true }).error).toMatch(/quién/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "10:00", tecnico: "" }, { create: true }).error).toMatch(/quién/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "10:00", tecnico: "Pepe" }, { create: true }).error).toMatch(/quién/i);
+    // Olivia, Alan y Luis solo figuran en mediciones antiguas: no llevan visitas.
+    expect(parseVisitaInput({ tecnico: "Olivia" }).error).toMatch(/quién/i);
+    expect(parseVisitaInput({ tecnico: "Alan" }).error).toMatch(/quién/i);
+    expect(parseVisitaInput({ tecnico: "" }).error).toMatch(/quién/i);
+    expect(parseVisitaInput({ tecnico: "Jonathan" }).data).toEqual({ tecnico: "Jonathan" });
   });
 
   it("acepta una visita completa y limpia los textos", () => {
@@ -31,14 +42,14 @@ describe("parseVisitaInput", () => {
   });
 
   it("rechaza fechas, horas y estados no válidos", () => {
-    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-02-31", hora: "10:00" }, { create: true }).error).toMatch(/fecha/i);
-    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "25:00" }, { create: true }).error).toMatch(/hora/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-02-31", hora: "10:00", tecnico: "Dani" }, { create: true }).error).toMatch(/fecha/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "25:00", tecnico: "Dani" }, { create: true }).error).toMatch(/hora/i);
     expect(parseVisitaInput({ estado: "otra" }).error).toMatch(/estado/i);
     expect(parseVisitaInput({ telefono: "abc" }).error).toMatch(/teléfono/i);
   });
 
   it("la hora de fin debe ser posterior", () => {
-    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "12:00", horaFin: "11:00" }, { create: true }).error).toMatch(/fin/i);
+    expect(parseVisitaInput({ cliente: "Ana", fecha: "2026-12-10", hora: "12:00", horaFin: "11:00", tecnico: "Dani" }, { create: true }).error).toMatch(/fin/i);
   });
 });
 

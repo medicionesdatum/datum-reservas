@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminIdentity, isTeamOrAdminAuthorized } from "@/lib/admin-auth";
-import { geocodeAddress } from "@/lib/geocode";
+import { coordinatesFor } from "@/lib/geocode";
 import { parseMedicionInput } from "@/lib/mediciones";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -8,17 +8,6 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 const noStore = { "Cache-Control": "no-store" };
 const columns =
   "id,numero,sufijo,direccion,fecha_medicion,sin_medicion,fecha_entrega_parcial,fecha_entrega,estado,responsables,responsable_o,notas,lat,lon";
-
-/** Coordenadas de la dirección para el mapa; si no se encuentra o el servicio falla, queda sin punto. */
-async function coordinatesFor(direccion: string) {
-  if (direccion.length < 4) return { lat: null, lon: null };
-  try {
-    const found = await geocodeAddress(direccion, { normalize: true });
-    return found ? { lat: found.lat, lon: found.lon } : { lat: null, lon: null };
-  } catch {
-    return { lat: null, lon: null };
-  }
-}
 
 function unauthorized() {
   return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });

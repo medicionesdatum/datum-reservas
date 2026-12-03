@@ -14,6 +14,7 @@ import {
   type Inmobiliaria
 } from "@/lib/inmobiliarias";
 import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
+import { tecnicoEstilo, type Visita } from "@/lib/visitas";
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
@@ -25,6 +26,7 @@ const COLOR_PENDING = "#f0a020";
 const COLOR_VISITED = "#1fb35a";
 const COLOR_MED_PENDING = "#c026d3";
 const COLOR_MED_DONE = "#14b8a6";
+const COLOR_VISIT_CHIP = "#60a5fa";
 const MADRID_CENTER: [number, number] = [40.4168, -3.7038];
 const RADIUS_OPTIONS = [500, 1000, 2000, 3000];
 
@@ -69,7 +71,11 @@ export default function InmobiliariasAdmin() {
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<Map<string, CircleMarker>>(new Map());
   const medMarkersRef = useRef<Map<string, CircleMarker>>(new Map());
+  const visitMarkersRef = useRef<Map<string, CircleMarker>>(new Map());
   const [mediciones, setMediciones] = useState<Medicion[]>([]);
+  const [visitas, setVisitas] = useState<Visita[]>([]);
+  const [showVisitas, setShowVisitas] = useState(true);
+  const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
   const [showAgencias, setShowAgencias] = useState(true);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -104,6 +110,11 @@ export default function InmobiliariasAdmin() {
     fetch("/api/admin/mediciones", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => setMediciones(payload?.mediciones ?? []))
+      .catch(() => undefined);
+    // Igual con las visitas apuntadas en la agenda.
+    fetch("/api/admin/visitas", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => setVisitas(payload?.visitas ?? []))
       .catch(() => undefined);
   }, []);
 
@@ -207,6 +218,13 @@ export default function InmobiliariasAdmin() {
     }),
     [placedMed, mediciones]
   );
+  // Visitas de la agenda que aún no han pasado y siguen programadas.
+  const upcomingVis = useMemo(
+    () => visitas.filter((v) => v.estado === "programada" && v.fecha >= today),
+    [visitas, today]
+  );
+  const placedVis = useMemo(() => upcomingVis.filter((v) => v.lat !== null && v.lon !== null), [upcomingVis]);
+  const visibleVis = useMemo(() => (showVisitas ? placedVis : []), [showVisitas, placedVis]);
   const listedItems = useMemo(() => (showAgencias ? filtered : []), [showAgencias, filtered]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
@@ -339,6 +357,56 @@ export default function InmobiliariasAdmin() {
     };
   }, [visibleMed, mapReady, saveMedEstado]);
 
+  // Capa de visitas apuntadas en la agenda: el color es el de quien la lleva.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    let cancelled = false;
+    void import("leaflet").then((L) => {
+      if (cancelled) return;
+      visitMarkersRef.current.forEach((marker) => marker.remove());
+      visitMarkersRef.current.clear();
+      for (const v of visibleVis) {
+        const marker = L.circleMarker([v.lat as number, v.lon as number], {
+          radius: 11,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: tecnicoEstilo(v.tecnico).hex,
+          fillOpacity: 1
+        }).addTo(map);
+        const box = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = `Visita · ${formatDate(v.fecha)} ${v.hora}`;
+        const client = document.createElement("div");
+        client.textContent = v.cliente;
+        const address = document.createElement("div");
+        address.textContent = v.direccion;
+        const who = document.createElement("div");
+        who.style.cssText = "margin-top:4px;font-weight:600";
+        who.textContent = `Lleva: ${v.tecnico ?? "sin asignar"}`;
+        box.append(title, client, address, who);
+        if (v.telefono) {
+          const phone = document.createElement("a");
+          phone.href = `tel:${v.telefono}`;
+          phone.textContent = v.telefono;
+          phone.style.display = "block";
+          box.append(phone);
+        }
+        const agenda = document.createElement("a");
+        agenda.href = "/admin/agenda";
+        agenda.textContent = "Abrir la agenda";
+        agenda.style.cssText = "display:block;margin-top:6px";
+        box.append(agenda);
+        marker.bindPopup(box);
+        marker.bindTooltip(`${v.hora} · ${v.cliente} · ${v.tecnico ?? "sin asignar"}`);
+        visitMarkersRef.current.set(v.id, marker);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleVis, mapReady]);
+
   // Pinta la dirección buscada y el radio; ajusta el mapa para ver las agencias cercanas.
   useEffect(() => {
     const map = mapRef.current;
@@ -373,11 +441,15 @@ export default function InmobiliariasAdmin() {
     };
   }, [place, radius, mapReady]);
 
-  // Encuadra todas las mediciones visibles, estén donde estén (también fuera de Madrid).
+  // Encuadra todas las mediciones y visitas visibles, estén donde estén (también fuera de Madrid).
   function fitMediciones() {
     const map = mapRef.current;
-    if (!map || visibleMed.length === 0) return;
-    map.fitBounds(visibleMed.map((m) => [m.lat as number, m.lon as number] as [number, number]), { padding: [30, 30], maxZoom: 15 });
+    const points = [
+      ...visibleMed.map((m) => [m.lat as number, m.lon as number] as [number, number]),
+      ...visibleVis.map((v) => [v.lat as number, v.lon as number] as [number, number])
+    ];
+    if (!map || points.length === 0) return;
+    map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
   }
 
   function focusItem(item: Inmobiliaria) {
@@ -446,6 +518,7 @@ export default function InmobiliariasAdmin() {
             <LayerChip checked={showAgencias} color={COLOR_PENDING} label="Inmobiliarias" onChange={setShowAgencias} />
             <LayerChip checked={showMedPending} color={COLOR_MED_PENDING} label={`Mediciones pendientes (${medCounts.pending})`} onChange={setShowMedPending} />
             <LayerChip checked={showMedDone} color={COLOR_MED_DONE} label={`Mediciones hechas (${medCounts.done})`} onChange={setShowMedDone} />
+            <LayerChip checked={showVisitas} color={COLOR_VISIT_CHIP} label={`Visitas próximas (${placedVis.length})`} onChange={setShowVisitas} />
             <button
               className="rounded-full bg-datum-cyan px-3 py-1.5 font-semibold text-datum-ink"
               onClick={() => { setSelectedId(null); setAdding(true); }}
@@ -453,12 +526,13 @@ export default function InmobiliariasAdmin() {
             >
               + Añadir inmobiliaria
             </button>
-            {visibleMed.length > 0 ? (
+            {visibleMed.length > 0 || visibleVis.length > 0 ? (
               <button className="rounded-full border border-datum-line px-3 py-1.5 text-datum-cyan hover:border-datum-cyan" onClick={fitMediciones} type="button">
-                Ver todas las mediciones
+                Ver mediciones y visitas
               </button>
             ) : null}
             {medCounts.unplaced > 0 ? <span className="w-full text-slate-400">{medCounts.unplaced} pendientes sin ubicar en el mapa (dirección sin escribir o no encontrada).</span> : null}
+            {upcomingVis.length > placedVis.length ? <span className="w-full text-slate-400">{upcomingVis.length - placedVis.length} visitas próximas sin ubicar en el mapa (sin dirección o no encontrada).</span> : null}
           </div>
           <div className={`${filtersOpen ? "" : "hidden"} space-y-2 p-3 lg:block`}>
             <p className="text-xs text-slate-400">
@@ -581,6 +655,26 @@ export default function InmobiliariasAdmin() {
           </div>
           <ul className="max-h-80 min-h-0 overflow-y-auto border-t lg:max-h-none lg:flex-1 border-datum-line">
             {!showAgencias
+              ? visibleVis.map((v) => (
+                  <li key={v.id}>
+                    <button
+                      className="flex w-full items-start gap-2 border-b border-datum-line px-3 py-2 text-left text-sm hover:bg-white/5"
+                      onClick={() => {
+                        mapRef.current?.setView([v.lat as number, v.lon as number], Math.max(mapRef.current.getZoom(), 16));
+                        visitMarkersRef.current.get(v.id)?.openPopup();
+                      }}
+                      type="button"
+                    >
+                      <span className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: tecnicoEstilo(v.tecnico).hex }} />
+                      <span>
+                        <span className="block font-semibold text-white">Visita {formatDate(v.fecha)} {v.hora} · {v.cliente}</span>
+                        <span className="block text-xs text-slate-400">{v.direccion} · Lleva: {v.tecnico ?? "sin asignar"}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))
+              : null}
+            {!showAgencias
               ? visibleMed.map((m) => (
                   <li key={m.id}>
                     <button
@@ -620,7 +714,7 @@ export default function InmobiliariasAdmin() {
               </li>
             ))}
             {showAgencias && filtered.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay agencias con ese filtro.</li> : null}
-            {!showAgencias && visibleMed.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay mediciones en las capas activadas.</li> : null}
+            {!showAgencias && visibleMed.length === 0 && visibleVis.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay mediciones ni visitas en las capas activadas.</li> : null}
           </ul>
         </aside>
         <div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:flex-1 lg:shrink">

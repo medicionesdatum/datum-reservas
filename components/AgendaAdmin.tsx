@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PushAvisos from "@/components/PushAvisos";
-import { RESPONSABLES } from "@/lib/mediciones";
 import { services } from "@/lib/pricing";
-import { ESTADOS_VISITA, ESTADO_VISITA_LABELS, type EstadoVisita, type Visita } from "@/lib/visitas";
+import { ESTADOS_VISITA, ESTADO_VISITA_LABELS, TECNICOS_VISITA, tecnicoEstilo, type EstadoVisita, type Visita } from "@/lib/visitas";
 
 type Status = "loading" | "ready" | "unauthorized" | "error";
 
@@ -227,11 +226,16 @@ export default function AgendaAdmin() {
                         Visita · {entry.visita.hora}{entry.visita.hora_fin ? `–${entry.visita.hora_fin}` : ""}
                         {entry.visita.estado !== "programada" ? ` · ${ESTADO_VISITA_LABELS[entry.visita.estado]}` : ""}
                       </p>
-                      <p className="mt-1 font-semibold text-white">{entry.visita.cliente}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-white">
+                        {entry.visita.cliente}
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${tecnicoEstilo(entry.visita.tecnico).badge}`}>
+                          Lleva: {entry.visita.tecnico ?? "sin asignar"}
+                        </span>
+                      </p>
                       {entry.visita.direccion ? <p className="text-sm text-slate-300">{entry.visita.direccion}</p> : null}
                       <p className="mt-1 text-xs text-slate-400">
-                        {[entry.visita.tecnico, entry.visita.notas].filter(Boolean).join(" · ")}
-                        {entry.visita.telefono ? <>{entry.visita.tecnico || entry.visita.notas ? " · " : ""}<a className="text-datum-cyan" href={`tel:${entry.visita.telefono}`}>{entry.visita.telefono}</a></> : null}
+                        {entry.visita.notas}
+                        {entry.visita.telefono ? <>{entry.visita.notas ? " · " : ""}<a className="text-datum-cyan" href={`tel:${entry.visita.telefono}`}>{entry.visita.telefono}</a></> : null}
                       </p>
                       {rol === "admin" || entry.visita.creado_por === email ? (
                       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
@@ -314,10 +318,10 @@ function VisitaForm({
           <input className={field} inputMode="tel" maxLength={40} onChange={(event) => setTelefono(event.target.value)} value={telefono} />
         </label>
         <label className="block text-sm">
-          <span className="text-slate-400">Técnico</span>
-          <select className={field} onChange={(event) => setTecnico(event.target.value)} value={tecnico}>
-            <option value="">Sin asignar</option>
-            {RESPONSABLES.map((name) => <option key={name} value={name}>{name}</option>)}
+          <span className="text-slate-400">¿Quién la lleva?</span>
+          <select className={field} onChange={(event) => setTecnico(event.target.value)} required value={tecnico}>
+            <option value="">Elige quién…</option>
+            {TECNICOS_VISITA.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
       </div>

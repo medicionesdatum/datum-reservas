@@ -1,3 +1,9 @@
+/**
+ * Quién puede llevar una visita: solo el equipo de DATUM. Olivia, Alan y Luis figuran en mediciones antiguas
+ * (prácticas y colaboraciones puntuales de DOGROUP), pero no llevan visitas.
+ */
+export const TECNICOS_VISITA = ["Dani", "Jonathan"] as const;
+
 export const ESTADOS_VISITA = ["programada", "realizada", "cancelada"] as const;
 export type EstadoVisita = (typeof ESTADOS_VISITA)[number];
 
@@ -19,9 +25,11 @@ export type Visita = {
   notas: string | null;
   estado: EstadoVisita;
   creado_por: string | null;
+  lat: number | null;
+  lon: number | null;
 };
 
-export type VisitaDatos = Partial<Omit<Visita, "id" | "creado_por">>;
+export type VisitaDatos = Partial<Omit<Visita, "id" | "creado_por" | "lat" | "lon">>;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -72,9 +80,14 @@ export function parseVisitaInput(
     data.telefono = telefono.value || null;
   }
 
-  const tecnico = text("tecnico", "El técnico", 40);
+  // Quién lleva la visita es obligatorio: así todo el equipo sabe de quién es cada una.
+  const tecnico = text("tecnico", "Quién la lleva", 40);
   if (tecnico.error) return { error: tecnico.error };
-  if (tecnico.value !== undefined) data.tecnico = tecnico.value || null;
+  if (options.create && !tecnico.value) return { error: "Indica quién lleva la visita." };
+  if (tecnico.value !== undefined) {
+    if (!(TECNICOS_VISITA as readonly string[]).includes(tecnico.value)) return { error: "Indica quién lleva la visita." };
+    data.tecnico = tecnico.value;
+  }
 
   const notas = text("notas", "Las notas", 1000);
   if (notas.error) return { error: notas.error };
@@ -144,4 +157,14 @@ export function visitasSolapan(
   const first = visitaSlot(a.hora, a.hora_fin);
   const second = visitaSlot(b.hora, b.hora_fin);
   return first.start < second.end && second.start < first.end;
+}
+
+/** Colores para distinguir de un vistazo quién lleva cada visita (lista de la agenda y mapa). */
+const ESTILOS_TECNICO: Record<string, { badge: string; hex: string }> = {
+  Dani: { badge: "border-cyan-400/40 bg-cyan-400/15 text-cyan-200", hex: "#22d3ee" },
+  Jonathan: { badge: "border-amber-400/40 bg-amber-400/15 text-amber-200", hex: "#fbbf24" }
+};
+
+export function tecnicoEstilo(tecnico: string | null) {
+  return (tecnico && ESTILOS_TECNICO[tecnico]) || { badge: "border-white/20 bg-white/10 text-slate-200", hex: "#94a3b8" };
 }
