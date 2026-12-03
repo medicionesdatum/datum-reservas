@@ -24,7 +24,7 @@ const rowTone: Record<EstadoMedicion, string> = {
 };
 
 const inputClass =
-  "w-full rounded border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-datum-line focus:border-datum-cyan focus:bg-[#07111e]";
+  "w-full rounded border border-datum-line/60 bg-[#07111e] px-2 py-1.5 text-sm text-white outline-none [color-scheme:dark] placeholder:text-slate-500 hover:border-datum-line focus:border-datum-cyan md:border-transparent md:bg-transparent md:focus:bg-[#07111e]";
 
 function todayLocal() {
   return new Date().toLocaleDateString("sv-SE");
@@ -149,20 +149,20 @@ export default function MedicionesAdmin() {
 
   return (
     <Shell>
-      <div className="flex flex-wrap items-center gap-3 border-b border-datum-line px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2 border-b border-datum-line px-4 py-3 text-sm md:gap-3">
         <button className="rounded bg-datum-cyan px-4 py-2 font-semibold text-datum-ink disabled:opacity-50" disabled={creating} onClick={create} type="button">
           {creating ? "Creando…" : `+ Nueva medición (${String(nextNumber).padStart(3, "0")})`}
         </button>
-        <select aria-label="Filtrar por estado" className="rounded border border-datum-line bg-[#07111e] px-3 py-2" onChange={(event) => setFilter(event.target.value as typeof filter)} value={filter}>
+        <select aria-label="Filtrar por estado" className="min-w-0 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white [color-scheme:dark] md:flex-none" onChange={(event) => setFilter(event.target.value as typeof filter)} value={filter}>
           <option value="pendientes">Pendientes</option>
           <option value="todas">Todas</option>
           {ESTADOS.map((estado) => <option key={estado} value={estado}>{ESTADO_LABELS[estado]}</option>)}
         </select>
-        <select aria-label="Filtrar por responsable" className="rounded border border-datum-line bg-[#07111e] px-3 py-2" onChange={(event) => setWho(event.target.value)} value={who}>
+        <select aria-label="Filtrar por responsable" className="min-w-0 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white [color-scheme:dark] md:flex-none" onChange={(event) => setWho(event.target.value)} value={who}>
           <option value="">Todos los responsables</option>
           {RESPONSABLES.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <input aria-label="Buscar" className="min-w-48 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 outline-none focus:border-datum-cyan" onChange={(event) => setQuery(event.target.value)} placeholder="Buscar número, dirección o nota" value={query} />
+        <input aria-label="Buscar" className="w-full min-w-48 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white outline-none placeholder:text-slate-500 focus:border-datum-cyan" onChange={(event) => setQuery(event.target.value)} placeholder="Buscar número, dirección o nota" value={query} />
         <p className="text-xs text-slate-400">
           {counts.pendientes} pendientes · <span className={counts.vencidas ? "font-semibold text-red-300" : ""}>{counts.vencidas} con entrega vencida</span> · {counts.hechas} hechas
         </p>
@@ -170,8 +170,8 @@ export default function MedicionesAdmin() {
       {message ? <p className="border-b border-datum-line bg-red-500/10 px-4 py-2 text-sm text-red-200" role="alert">{message}</p> : null}
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-[#091827] text-xs uppercase tracking-wide text-slate-400">
+        <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[1100px]">
+          <thead className="sticky top-0 z-10 hidden bg-[#091827] text-xs uppercase tracking-wide text-slate-400 md:table-header-group">
             <tr>
               <th className="w-20 px-3 py-2">Nº</th>
               <th className="min-w-72 px-3 py-2">Dirección</th>
@@ -182,9 +182,9 @@ export default function MedicionesAdmin() {
               <th className="min-w-56 px-3 py-2">Notas</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {visible.length === 0 ? (
-              <tr><td className="px-3 py-8 text-center text-slate-400" colSpan={7}>No hay mediciones con este filtro.</td></tr>
+              <tr className="block md:table-row"><td className="block px-3 py-8 text-center text-slate-400 md:table-cell" colSpan={7}>No hay mediciones con este filtro.</td></tr>
             ) : null}
             {visible.map((item) => (
               <Row item={item} key={item.id} onSave={(patch) => save(item.id, patch)} today={today} />
@@ -207,19 +207,22 @@ function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) =
   }
 
   return (
-    <tr className={`border-b border-datum-line/60 align-top ${rowTone[item.estado]}`}>
-      <td className="px-3 py-2 font-mono text-sm font-semibold text-datum-cyan">{formatNumero(item)}</td>
-      <td className="px-1 py-1">
+    <tr className={`mx-3 my-3 block rounded-lg border border-datum-line/60 p-2 align-top md:m-0 md:table-row md:rounded-none md:border-0 md:border-b md:p-0 ${rowTone[item.estado]}`}>
+      <td className="block px-3 py-1 font-mono text-base font-semibold text-datum-cyan md:table-cell md:py-2 md:text-sm">{formatNumero(item)}</td>
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Dirección</Lbl>
         <TextCell className={cancelled ? "line-through" : ""} maxLength={200} onCommit={(value) => onSave({ direccion: value })} placeholder="Dirección (pendiente)" value={item.direccion} />
       </td>
-      <td className="px-1 py-1">
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Fecha medición</Lbl>
         <input aria-label="Fecha de medición" className={inputClass} disabled={item.sin_medicion} onChange={(event) => onSave({ fechaMedicion: event.target.value || null })} type="date" value={item.fecha_medicion ?? ""} />
         <label className="mt-1 flex items-center gap-2 px-2 text-xs text-slate-400">
           <input checked={item.sin_medicion} onChange={(event) => onSave({ sinMedicion: event.target.checked })} type="checkbox" />
           Sin medición
         </label>
       </td>
-      <td className="px-1 py-1">
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Fecha entrega</Lbl>
         <input aria-label="Fecha de entrega" className={`${inputClass} ${overdue ? "!border-red-400/60 font-semibold text-red-300" : ""}`} onChange={(event) => onSave({ fechaEntrega: event.target.value || null })} type="date" value={item.fecha_entrega ?? ""} />
         {overdue ? <p className="px-2 text-[11px] text-red-300">Entrega vencida</p> : null}
         {item.fecha_entrega_parcial || showPartial ? (
@@ -231,12 +234,14 @@ function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) =
           <button className="mt-1 px-2 text-[11px] text-slate-400 hover:text-datum-cyan" onClick={() => setShowPartial(true)} type="button">+ entrega parcial</button>
         )}
       </td>
-      <td className="px-1 py-1">
-        <select aria-label="Estado" className={`${inputClass} bg-[#07111e]`} onChange={(event) => onSave({ estado: event.target.value })} value={item.estado}>
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Estado</Lbl>
+        <select aria-label="Estado" className={inputClass} onChange={(event) => onSave({ estado: event.target.value })} value={item.estado}>
           {ESTADOS.map((estado) => <option key={estado} value={estado}>{ESTADO_LABELS[estado]}</option>)}
         </select>
       </td>
-      <td className="px-2 py-2">
+      <td className="block px-2 py-2 md:table-cell">
+        <Lbl>Responsable</Lbl>
         <div className="flex flex-wrap gap-1">
           {RESPONSABLES.map((name) => (
             <button
@@ -257,11 +262,17 @@ function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) =
           </label>
         ) : null}
       </td>
-      <td className="px-1 py-1">
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Notas</Lbl>
         <TextCell maxLength={1000} onCommit={(value) => onSave({ notas: value })} placeholder="Notas" value={item.notas ?? ""} />
       </td>
     </tr>
   );
+}
+
+/** Etiqueta del campo, solo visible en móvil (en escritorio ya hay cabecera de tabla). */
+function Lbl({ children }: { children: React.ReactNode }) {
+  return <span className="mb-0.5 block px-2 text-[11px] uppercase tracking-wide text-slate-400 md:hidden">{children}</span>;
 }
 
 /** Texto editable que guarda al salir del campo, solo si cambió. */
@@ -303,13 +314,13 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[#07111e] text-white">
+    <div className="flex h-dvh flex-col bg-[#07111e] text-white">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-datum-line bg-[#091827] px-4 py-3">
         <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Mediciones</span></p>
         <nav className="flex items-center gap-4 text-xs">
           <Link className="text-slate-400 hover:text-datum-cyan" href="/admin/inmobiliarias">Inmobiliarias (mapa)</Link>
           {role === "equipo" ? (
-            <button className="text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
+            <button className="text-slate-300 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
           ) : (
             <Link className="text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
           )}

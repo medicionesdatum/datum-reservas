@@ -289,8 +289,8 @@ export default function InmobiliariasAdmin() {
 
   return (
     <Shell>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="flex max-h-[55vh] w-full flex-col border-b border-datum-line bg-[#091827] lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <aside className="flex w-full shrink-0 flex-col lg:shrink border-b border-datum-line bg-[#091827] lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r">
           <div className="space-y-2 p-3">
             <p className="text-xs text-slate-400">
               {visitedCount} de {items.length} visitadas · {filtered.length} en pantalla
@@ -410,7 +410,7 @@ export default function InmobiliariasAdmin() {
               </div>
             </div>
           </div>
-          <ul className="min-h-0 flex-1 overflow-y-auto border-t border-datum-line">
+          <ul className="max-h-80 min-h-0 overflow-y-auto border-t lg:max-h-none lg:flex-1 border-datum-line">
             {filtered.map((item) => (
               <li key={item.id}>
                 <button
@@ -433,7 +433,7 @@ export default function InmobiliariasAdmin() {
             {filtered.length === 0 ? <li className="p-4 text-sm text-slate-400">No hay agencias con ese filtro.</li> : null}
           </ul>
         </aside>
-        <div className="relative min-h-[320px] flex-1">
+        <div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:flex-1 lg:shrink">
           <div className="absolute inset-0" ref={mapElement} />
           {selected ? (
             <DetailPanel
@@ -480,7 +480,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[#07111e] text-white">
+    <div className="flex h-dvh flex-col bg-[#07111e] text-white">
       <header className="flex items-center justify-between border-b border-datum-line bg-[#091827] px-4 py-3">
         <div>
           <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Inmobiliarias</span></p>
