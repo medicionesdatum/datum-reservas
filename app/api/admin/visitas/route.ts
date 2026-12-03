@@ -80,20 +80,23 @@ export async function GET(request: Request) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return notConfigured();
 
-  const { data, error } = await supabase
-    .from("visitas")
-    .select(columns)
-    .order("fecha", { ascending: true })
-    .order("hora", { ascending: true })
-    .limit(5000);
+  // Las dos consultas a la vez. Las reservas son para que el equipo vea qué horas ocupa la web
+  // sin exponer datos de los clientes: solo fecha y hora.
+  const [{ data, error }, { data: reservas }] = await Promise.all([
+    supabase
+      .from("visitas")
+      .select(columns)
+      .order("fecha", { ascending: true })
+      .order("hora", { ascending: true })
+      .limit(5000),
+    supabase
+      .from("reservations")
+      .select("visit_date,visit_time")
+      .not("operational_status", "in", INACTIVE_RESERVATION)
+      .limit(5000)
+  ]);
   if (error) return failure("No se pudieron cargar las visitas. ¿Está ejecutada la migración de visitas?");
 
-  // Para que el equipo vea qué horas ocupa la web sin exponer datos de los clientes: solo fecha y hora.
-  const { data: reservas } = await supabase
-    .from("reservations")
-    .select("visit_date,visit_time")
-    .not("operational_status", "in", INACTIVE_RESERVATION)
-    .limit(5000);
   const ocupadas = (reservas ?? []).map((item) => ({ fecha: item.visit_date, hora: item.visit_time }));
   return NextResponse.json({ visitas: data ?? [], ocupadas, rol: access.role, email: access.email }, { headers: noStore });
 }

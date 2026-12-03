@@ -13,7 +13,7 @@ import {
   type ContactLevel,
   type Inmobiliaria
 } from "@/lib/inmobiliarias";
-import { ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
+import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
@@ -174,6 +174,23 @@ export default function InmobiliariasAdmin() {
     setSearchError("");
   }
 
+  // Cambia el estado de una medición desde su ficha del mapa (misma API que la tabla de mediciones).
+  const saveMedEstado = useCallback(async (id: string, estado: string): Promise<string | null> => {
+    try {
+      const response = await fetch(`/api/admin/mediciones?id=${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estado })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
+      setMediciones((current) => current.map((item) => (item.id === id ? (payload.medicion as Medicion) : item)));
+      return null;
+    } catch {
+      return "No se pudo conectar. Inténtalo de nuevo.";
+    }
+  }, []);
+
   const placedMed = useMemo(
     () => mediciones.filter((m) => m.lat !== null && m.lon !== null && m.estado !== "cancelado"),
     [mediciones]
@@ -201,7 +218,7 @@ export default function InmobiliariasAdmin() {
     let cancelled = false;
     void import("leaflet").then((L) => {
       if (cancelled || !mapElement.current || mapRef.current) return;
-      const map = L.map(mapElement.current).setView(MADRID_CENTER, 12);
+      const map = L.map(mapElement.current, { preferCanvas: true }).setView(MADRID_CENTER, 12);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap"
@@ -285,6 +302,33 @@ export default function InmobiliariasAdmin() {
           due.textContent = `Entrega: ${formatDate(m.fecha_entrega)}`;
           box.append(due);
         }
+        const change = document.createElement("label");
+        change.style.cssText = "display:block;margin-top:8px;font-size:12px";
+        change.append("Cambiar estado");
+        const select = document.createElement("select");
+        select.style.cssText = "display:block;width:100%;margin-top:2px;padding:4px;font-size:13px";
+        for (const estado of ESTADOS) {
+          const option = document.createElement("option");
+          option.value = estado;
+          option.textContent = ESTADO_LABELS[estado];
+          option.selected = estado === m.estado;
+          select.append(option);
+        }
+        const feedback = document.createElement("div");
+        feedback.style.cssText = "margin-top:4px;font-size:12px;color:#b91c1c";
+        select.addEventListener("change", () => {
+          select.disabled = true;
+          feedback.textContent = "";
+          void saveMedEstado(m.id, select.value).then((error) => {
+            select.disabled = false;
+            if (error) {
+              select.value = m.estado;
+              feedback.textContent = error;
+            }
+          });
+        });
+        change.append(select);
+        box.append(change, feedback);
         marker.bindPopup(box);
         marker.bindTooltip(`${formatNumero(m)} · ${m.direccion}`);
         medMarkersRef.current.set(m.id, marker);
@@ -293,7 +337,7 @@ export default function InmobiliariasAdmin() {
     return () => {
       cancelled = true;
     };
-  }, [visibleMed, mapReady]);
+  }, [visibleMed, mapReady, saveMedEstado]);
 
   // Pinta la dirección buscada y el radio; ajusta el mapa para ver las agencias cercanas.
   useEffect(() => {
