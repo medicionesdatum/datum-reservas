@@ -120,3 +120,100 @@ export function nearbyInmobiliarias<T extends Pick<Inmobiliaria, "lat" | "lon">>
 export function formatDistance(meters: number) {
   return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
 }
+
+export type InmobiliariaDatos = {
+  nombre?: string;
+  direccion?: string;
+  telefono?: string | null;
+  email?: string | null;
+  email_tipo?: "general" | "personal" | null;
+  web?: string | null;
+  codigo_postal?: string | null;
+  distrito?: string | null;
+  franquicia?: boolean;
+};
+
+const DATOS_LIMITS = { nombre: 200, direccion: 200, telefono: 40, email: 200, web: 300, codigoPostal: 10, distrito: 80 };
+
+/**
+ * Valida los datos de contacto de una agencia (alta o edición). Un texto vacío borra el dato.
+ * Con `create` hacen falta nombre y dirección; sin él solo se cambian los campos que llegan.
+ */
+export function parseInmobiliariaDatos(
+  body: unknown,
+  options: { create?: boolean } = {}
+): { data?: InmobiliariaDatos; error?: string } {
+  if (!body || typeof body !== "object") return { error: "Datos no válidos." };
+  const input = body as Record<string, unknown>;
+  const data: InmobiliariaDatos = {};
+
+  const text = (key: string, label: string, max: number): { value?: string; error?: string } => {
+    if (!(key in input)) return {};
+    const raw = input[key];
+    if (raw === null) return { value: "" };
+    if (typeof raw !== "string") return { error: `${label} no es válido.` };
+    const value = raw.trim();
+    if (value.length > max) return { error: `${label} no puede superar ${max} caracteres.` };
+    return { value };
+  };
+
+  const nombre = text("nombre", "El nombre", DATOS_LIMITS.nombre);
+  if (nombre.error) return { error: nombre.error };
+  if (options.create && !nombre.value) return { error: "Escribe el nombre de la inmobiliaria." };
+  if (nombre.value !== undefined) {
+    if (!nombre.value) return { error: "El nombre no puede quedar vacío." };
+    data.nombre = nombre.value;
+  }
+
+  const direccion = text("direccion", "La dirección", DATOS_LIMITS.direccion);
+  if (direccion.error) return { error: direccion.error };
+  if (options.create && (direccion.value ?? "").length < 4) {
+    return { error: "Escribe la dirección (calle y número, y el municipio si no es Madrid)." };
+  }
+  if (direccion.value !== undefined) data.direccion = direccion.value;
+
+  const telefono = text("telefono", "El teléfono", DATOS_LIMITS.telefono);
+  if (telefono.error) return { error: telefono.error };
+  if (telefono.value !== undefined) {
+    if (telefono.value && !/^[0-9+()\s.-]{6,}$/.test(telefono.value)) return { error: "El teléfono no es válido." };
+    data.telefono = telefono.value || null;
+  }
+
+  const email = text("email", "El email", DATOS_LIMITS.email);
+  if (email.error) return { error: email.error };
+  if (email.value !== undefined) {
+    if (email.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) return { error: "El email no es válido." };
+    data.email = email.value ? email.value.toLowerCase() : null;
+    if (!email.value) data.email_tipo = null;
+  }
+
+  if ("emailTipo" in input && data.email !== null) {
+    const tipo = input.emailTipo;
+    if (tipo !== null && tipo !== "" && tipo !== "general" && tipo !== "personal") {
+      return { error: "El tipo de email no es válido." };
+    }
+    data.email_tipo = tipo === "general" || tipo === "personal" ? tipo : null;
+  }
+
+  const web = text("web", "La web", DATOS_LIMITS.web);
+  if (web.error) return { error: web.error };
+  if (web.value !== undefined) data.web = web.value || null;
+
+  const cp = text("codigoPostal", "El código postal", DATOS_LIMITS.codigoPostal);
+  if (cp.error) return { error: cp.error };
+  if (cp.value !== undefined) {
+    if (cp.value && !/^\d{5}$/.test(cp.value)) return { error: "El código postal debe tener 5 cifras." };
+    data.codigo_postal = cp.value || null;
+  }
+
+  const distrito = text("distrito", "El distrito", DATOS_LIMITS.distrito);
+  if (distrito.error) return { error: distrito.error };
+  if (distrito.value !== undefined) data.distrito = distrito.value || null;
+
+  if ("franquicia" in input) {
+    if (typeof input.franquicia !== "boolean") return { error: "Indica si es franquicia." };
+    data.franquicia = input.franquicia;
+  }
+
+  return { data };
+}

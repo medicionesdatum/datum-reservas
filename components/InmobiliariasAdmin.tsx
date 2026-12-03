@@ -2,6 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import Link from "next/link";
+import InmobiliariaForm from "@/components/InmobiliariaForm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Circle, CircleMarker, LayerGroup, Map as LeafletMap } from "leaflet";
 import {
@@ -70,6 +71,8 @@ export default function InmobiliariasAdmin() {
   const medMarkersRef = useRef<Map<string, CircleMarker>>(new Map());
   const [mediciones, setMediciones] = useState<Medicion[]>([]);
   const [showAgencias, setShowAgencias] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState("");
   const [showMedPending, setShowMedPending] = useState(true);
   const [showMedDone, setShowMedDone] = useState(true);
   const [mapReady, setMapReady] = useState(false);
@@ -338,6 +341,15 @@ export default function InmobiliariasAdmin() {
     mapRef.current?.setView([item.lat, item.lon], Math.max(mapRef.current.getZoom(), 16));
   }
 
+  // Tras editar o crear una agencia: se sustituye/añade en la lista y se centra el mapa en ella.
+  function applySaved(saved: Inmobiliaria, aviso: string | null) {
+    setItems((current) => (current.some((item) => item.id === saved.id) ? current.map((item) => (item.id === saved.id ? saved : item)) : [...current, saved]));
+    setAdding(false);
+    setNotice(aviso ?? "");
+    setSelectedId(saved.id);
+    mapRef.current?.setView([saved.lat, saved.lon], Math.max(mapRef.current.getZoom(), 16));
+  }
+
   function applyUpdate(updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas" | "folleto_email" | "fecha_folleto_email">) {
     setItems((current) => current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
   }
@@ -390,6 +402,13 @@ export default function InmobiliariasAdmin() {
             <LayerChip checked={showAgencias} color={COLOR_PENDING} label="Inmobiliarias" onChange={setShowAgencias} />
             <LayerChip checked={showMedPending} color={COLOR_MED_PENDING} label={`Mediciones pendientes (${medCounts.pending})`} onChange={setShowMedPending} />
             <LayerChip checked={showMedDone} color={COLOR_MED_DONE} label={`Mediciones hechas (${medCounts.done})`} onChange={setShowMedDone} />
+            <button
+              className="rounded-full bg-datum-cyan px-3 py-1.5 font-semibold text-datum-ink"
+              onClick={() => { setSelectedId(null); setAdding(true); }}
+              type="button"
+            >
+              + Añadir inmobiliaria
+            </button>
             {visibleMed.length > 0 ? (
               <button className="rounded-full border border-datum-line px-3 py-1.5 text-datum-cyan hover:border-datum-cyan" onClick={fitMediciones} type="button">
                 Ver todas las mediciones
@@ -562,11 +581,18 @@ export default function InmobiliariasAdmin() {
         </aside>
         <div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:flex-1 lg:shrink">
           <div className="absolute inset-0" ref={mapElement} />
-          {selected ? (
+          {adding ? (
+            <div className="absolute inset-x-2 bottom-2 z-[1000] max-h-[85%] overflow-y-auto rounded border border-datum-line bg-[#091827] p-4 shadow-xl lg:inset-x-auto lg:right-3 lg:top-3 lg:bottom-auto lg:w-[340px]">
+              <p className="mb-3 font-semibold text-white">Añadir inmobiliaria</p>
+              <InmobiliariaForm onCancel={() => setAdding(false)} onSaved={applySaved} />
+            </div>
+          ) : selected ? (
             <DetailPanel
               key={selected.id}
               item={selected}
-              onClose={() => setSelectedId(null)}
+              notice={notice}
+              onClose={() => { setSelectedId(null); setNotice(""); }}
+              onEdited={applySaved}
               onSaved={applyUpdate}
             />
           ) : null}
@@ -638,11 +664,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function DetailPanel({
   item,
+  notice,
   onClose,
+  onEdited,
   onSaved
 }: {
   item: Inmobiliaria;
+  notice: string;
   onClose: () => void;
+  onEdited: (saved: Inmobiliaria, aviso: string | null) => void;
   onSaved: (updated: Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas" | "folleto_email" | "fecha_folleto_email">) => void;
 }) {
   const [visitada, setVisitada] = useState(item.visitada);
@@ -652,6 +682,7 @@ function DetailPanel({
   const [fechaEmail, setFechaEmail] = useState(item.fecha_folleto_email ?? todayValue());
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [editing, setEditing] = useState(false);
 
   async function save() {
     setSaving(true);
@@ -693,13 +724,23 @@ function DetailPanel({
         </div>
         <button aria-label="Cerrar" className="text-slate-400 hover:text-white" onClick={onClose} type="button">✕</button>
       </div>
+      {editing ? (
+        <div className="mt-3 border-t border-datum-line pt-3">
+          <InmobiliariaForm item={item} onCancel={() => setEditing(false)} onSaved={(saved, aviso) => { setEditing(false); onEdited(saved, aviso); }} />
+        </div>
+      ) : (
+      <>
+      {notice ? <p className="mt-2 rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-200" role="status">{notice}</p> : null}
       <dl className="mt-3 space-y-1 text-sm text-slate-300">
         {item.telefono ? <div><dt className="inline text-slate-500">Tel: </dt><dd className="inline"><a className="text-datum-cyan" href={`tel:${item.telefono}`}>{item.telefono}</a></dd></div> : null}
         {item.email ? <div><dt className="inline text-slate-500">Email{item.email_tipo === "personal" ? " (de persona)" : ""}: </dt><dd className="inline break-all">{item.email}</dd></div> : null}
         {item.web ? <div><dt className="inline text-slate-500">Web: </dt><dd className="inline break-all">{item.web}</dd></div> : null}
         {item.franquicia ? <div className="text-xs text-slate-400">Franquicia</div> : null}
       </dl>
-      <a className="mt-3 inline-block text-sm text-datum-cyan" href={directions} rel="noreferrer" target="_blank">Cómo llegar</a>
+      <div className="mt-3 flex items-center gap-4 text-sm">
+        <a className="text-datum-cyan" href={directions} rel="noreferrer" target="_blank">Cómo llegar</a>
+        <button className="text-datum-cyan" onClick={() => setEditing(true)} type="button">Editar datos</button>
+      </div>
 
       <div className="mt-4 space-y-3 border-t border-datum-line pt-3">
         <label className="flex items-center gap-2 text-sm">
@@ -762,6 +803,8 @@ function DetailPanel({
           {feedback ? <span className="text-xs text-slate-300" role="status">{feedback}</span> : null}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
