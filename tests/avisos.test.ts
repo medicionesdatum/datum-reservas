@@ -78,6 +78,11 @@ describe("avisoTexto", () => {
   it("sin dirección solo pone el cliente", () => {
     expect(avisoTexto(visita({ direccion: "" }), "1h", new Date()).body).toBe("Ana Pérez");
   });
+
+  it("indica quién lleva la visita cuando hay técnico asignado", () => {
+    expect(avisoTexto(visita({ tecnico: "Jonathan" }), "1h", new Date()).body).toBe("Ana Pérez · Calle Mayor 5 · Jonathan");
+    expect(avisoTexto(visita({ tecnico: null }), "1h", new Date()).body).toBe("Ana Pérez · Calle Mayor 5");
+  });
 });
 
 describe("madridDate", () => {
