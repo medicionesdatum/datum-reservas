@@ -82,3 +82,14 @@ export async function geocodeAddress(query: string, options: { normalize?: boole
   const first = results[0];
   return first ? { lat: Number(first.lat), lon: Number(first.lon), label: first.display_name } : null;
 }
+
+/** Coordenadas de una dirección para el mapa; si no se encuentra o el servicio falla, queda sin punto. */
+export async function coordinatesFor(direccion: string): Promise<{ lat: number | null; lon: number | null }> {
+  if (direccion.length < 4) return { lat: null, lon: null };
+  try {
+    const found = await geocodeAddress(direccion, { normalize: true });
+    return found ? { lat: found.lat, lon: found.lon } : { lat: null, lon: null };
+  } catch {
+    return { lat: null, lon: null };
+  }
+}

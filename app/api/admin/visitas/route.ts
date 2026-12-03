@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, type AdminAccess } from "@/lib/admin-auth";
 import { getAllowedSlots } from "@/lib/availability";
+import { coordinatesFor } from "@/lib/geocode";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { parseVisitaInput, visitasSolapan, type Visita } from "@/lib/visitas";
 
 // Datos de clientes: nunca en caché y solo con sesión (propietario o compañero).
 const noStore = { "Cache-Control": "no-store" };
-const columns = "id,cliente,telefono,direccion,fecha,hora,hora_fin,tecnico,notas,estado,creado_por";
+const columns = "id,cliente,telefono,direccion,fecha,hora,hora_fin,tecnico,notas,estado,creado_por,lat,lon";
 const ID = /^[0-9a-f-]{36}$/i;
 const INACTIVE_RESERVATION = "(cancelado,reprogramado,pago_caducado)";
 
@@ -36,7 +37,7 @@ async function syncBlock(supabase: Supabase, visita: Visita) {
   await supabase.from("blocked_slots").insert({
     visit_date: visita.fecha,
     visit_time: visita.hora,
-    reason: `Visita: ${visita.cliente}`.slice(0, 500),
+    reason: `Visita: ${visita.cliente}${visita.tecnico ? ` · ${visita.tecnico}` : ""}`.slice(0, 500),
     visita_id: visita.id
   });
 }
@@ -119,7 +120,11 @@ export async function POST(request: Request) {
 
   const { data, error } = await supabase
     .from("visitas")
-    .insert({ ...parsed.data, creado_por: access.email })
+    .insert({
+      ...parsed.data,
+      ...(typeof parsed.data.direccion === "string" ? await coordinatesFor(parsed.data.direccion) : {}),
+      creado_por: access.email
+    })
     .select(columns)
     .single();
   if (error) return failure("No se pudo guardar la visita.");
@@ -151,7 +156,11 @@ export async function PATCH(request: Request) {
 
   const { data, error } = await supabase
     .from("visitas")
-    .update({ ...parsed.data, updated_at: new Date().toISOString() })
+    .update({
+      ...parsed.data,
+      ...(typeof parsed.data.direccion === "string" ? await coordinatesFor(parsed.data.direccion) : {}),
+      updated_at: new Date().toISOString()
+    })
     .eq("id", id)
     .select(columns)
     .maybeSingle();

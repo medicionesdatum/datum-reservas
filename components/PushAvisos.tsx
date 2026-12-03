@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type State = "checking" | "unsupported" | "needs-install" | "denied" | "off" | "on";
+type State = "checking" | "unsupported" | "needs-install" | "old-ios" | "denied" | "off" | "on";
 
 function toKey(base64: string) {
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -12,6 +12,11 @@ function toKey(base64: string) {
 
 function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+/** ¿Se abrió desde el icono de la pantalla de inicio (y no desde Safari)? */
+function isStandalone() {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
 }
 
 /** Activa, prueba y desactiva los avisos de las visitas en este dispositivo. */
@@ -25,8 +30,8 @@ export default function PushAvisos() {
     async function check() {
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       if (!supported) {
-        // En el iPhone los avisos solo funcionan con la agenda añadida a la pantalla de inicio.
-        if (!cancelled) setState(isIos() ? "needs-install" : "unsupported");
+        // En el iPhone los avisos solo funcionan con la agenda añadida a la pantalla de inicio (iOS 16.4 o superior).
+        if (!cancelled) setState(isIos() ? (isStandalone() ? "old-ios" : "needs-install") : "unsupported");
         return;
       }
       if (Notification.permission === "denied") {
@@ -155,10 +160,22 @@ export default function PushAvisos() {
       ) : null}
 
       {state === "needs-install" ? (
-        <p className="mt-1 text-slate-300">
-          En el iPhone los avisos solo funcionan con la agenda en la pantalla de inicio: abre esta página en Safari, pulsa Compartir y «Añadir a pantalla de inicio»,
-          y abre la agenda desde ese icono.
-        </p>
+        <div className="mt-1 text-slate-300">
+          <p>En el iPhone los avisos solo funcionan si la agenda está en la pantalla de inicio, como una app. Se hace una sola vez:</p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+            <li>Abre esta página con <strong className="text-white">Safari</strong> (no desde WhatsApp ni desde otra app).</li>
+            <li>Pulsa el botón <strong className="text-white">Compartir</strong> (el cuadrado con una flecha hacia arriba, abajo en el centro).</li>
+            <li>Baja y elige <strong className="text-white">«Añadir a pantalla de inicio»</strong> y pulsa «Añadir».</li>
+            <li>Cierra Safari y abre <strong className="text-white">Agenda</strong> desde el icono nuevo de tu pantalla de inicio.</li>
+            <li>Inicia sesión otra vez (la app guarda su propia sesión) y, desde el menú de arriba, entra en <strong className="text-white">Agenda</strong>.</li>
+            <li>Pulsa <strong className="text-white">«Activar avisos en este dispositivo»</strong>, acepta el permiso y pulsa «Enviar aviso de prueba».</li>
+          </ol>
+          <p className="mt-2 text-xs text-slate-400">Necesita iOS 16.4 o superior. Si tienes un modo Concentración o No molestar activado, el aviso llegará sin sonar.</p>
+        </div>
+      ) : null}
+
+      {state === "old-ios" ? (
+        <p className="mt-1 text-amber-200">Tu iPhone no admite avisos en esta versión. Hace falta iOS 16.4 o superior: actualiza en Ajustes, General, Actualización de software.</p>
       ) : null}
 
       {state === "unsupported" ? <p className="mt-1 text-slate-400">Este navegador no admite avisos. Prueba con Chrome en el móvil.</p> : null}
