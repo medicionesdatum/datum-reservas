@@ -44,6 +44,8 @@ function formatDate(value: string | null) {
 export default function InmobiliariasAdmin() {
   const [status, setStatus] = useState<Status>("loading");
   const [message, setMessage] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<Inmobiliaria[]>([]);
   const [filter, setFilter] = useState<Filter>("todas");
   const [district, setDistrict] = useState("");
@@ -289,9 +291,18 @@ export default function InmobiliariasAdmin() {
 
   return (
     <Shell>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" ref={scroller}>
+        <button
+          aria-expanded={filtersOpen}
+          className="sticky top-0 z-[1200] flex w-full shrink-0 items-center justify-between border-b border-datum-line bg-[#0c2236] px-4 py-3 text-sm font-semibold text-white lg:hidden"
+          onClick={() => { setFiltersOpen((open) => !open); scroller.current?.scrollTo({ top: 0 }); }}
+          type="button"
+        >
+          <span>Filtros y búsqueda <span className="font-normal text-slate-400">· {filtered.length} agencias</span></span>
+          <span aria-hidden="true">{filtersOpen ? "▲" : "▼"}</span>
+        </button>
         <aside className="flex w-full shrink-0 flex-col lg:shrink border-b border-datum-line bg-[#091827] lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r">
-          <div className="space-y-2 p-3">
+          <div className={`${filtersOpen ? "" : "hidden"} space-y-2 p-3 lg:block`}>
             <p className="text-xs text-slate-400">
               {visitedCount} de {items.length} visitadas · {filtered.length} en pantalla
             </p>
