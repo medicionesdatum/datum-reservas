@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PushAvisos from "@/components/PushAvisos";
 import { RESPONSABLES } from "@/lib/mediciones";
 import { services } from "@/lib/pricing";
 import { ESTADOS_VISITA, ESTADO_VISITA_LABELS, type EstadoVisita, type Visita } from "@/lib/visitas";
@@ -182,6 +183,7 @@ export default function AgendaAdmin() {
               <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-fuchsia-400" />Visita apuntada</span>
             </p>
           </div>
+          <PushAvisos />
           {message ? <p className="rounded bg-red-500/10 px-3 py-2 text-sm text-red-200" role="alert">{message}</p> : null}
           {notice ? <p className="rounded bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">{notice}</p> : null}
 
