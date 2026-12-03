@@ -133,7 +133,7 @@ export default function PushAvisos() {
 
       {state === "on" ? (
         <>
-          <p className="mt-1 text-slate-300">Activados en este dispositivo: te avisaré un día antes y una hora antes de tus visitas.</p>
+          <p className="mt-1 text-slate-300">Activados en este dispositivo: te avisaré un día antes y una hora antes de las visitas de la agenda, tuyas y del resto del equipo.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className={button} disabled={busy} onClick={() => void sendTest()} type="button">Enviar aviso de prueba</button>
             <button className="px-2 py-1.5 text-xs text-slate-400 hover:text-white disabled:opacity-50" disabled={busy} onClick={() => void deactivate()} type="button">Desactivar</button>
@@ -143,7 +143,7 @@ export default function PushAvisos() {
 
       {state === "off" ? (
         <>
-          <p className="mt-1 text-slate-300">Recibe un aviso en este dispositivo un día antes y una hora antes de tus visitas.</p>
+          <p className="mt-1 text-slate-300">Recibe un aviso en este dispositivo un día antes y una hora antes de las visitas de la agenda, tuyas y del resto del equipo.</p>
           <button className="mt-3 rounded bg-datum-cyan px-4 py-2 text-xs font-semibold text-datum-ink disabled:opacity-60" disabled={busy} onClick={() => void activate()} type="button">
             {busy ? "Activando…" : "Activar avisos en este dispositivo"}
           </button>

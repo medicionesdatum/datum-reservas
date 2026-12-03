@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     try {
       const result = await sendPush(supabase, [access.email], {
         title: "Avisos activados",
-        body: "Así te llegarán los avisos de tus visitas: un día antes y una hora antes."
+        body: "Así te llegarán los avisos de las visitas: un día antes y una hora antes."
       });
       if (result.devices === 0) return json({ error: "Este usuario no tiene dispositivos con avisos activados." }, 404);
       if (result.sent === 0) return json({ error: "No se pudo enviar el aviso. Desactiva y vuelve a activar los avisos." }, 502);

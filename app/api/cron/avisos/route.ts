@@ -34,13 +34,13 @@ export async function POST(request: Request) {
   const to = madridDate(new Date(now.getTime() + 48 * 60 * 60 * 1000));
   const { data: visitas, error } = await supabase
     .from("visitas")
-    .select("id,cliente,direccion,fecha,hora,created_at,creado_por")
+    .select("id,cliente,direccion,fecha,hora,created_at,tecnico")
     .eq("estado", "programada")
     .gte("fecha", from)
     .lte("fecha", to);
   if (error) return NextResponse.json({ error: "No se pudieron cargar las visitas." }, { status: 500, headers: noStore });
 
-  const list = (visitas ?? []) as (VisitaAviso & { creado_por: string | null })[];
+  const list = (visitas ?? []) as VisitaAviso[];
   if (list.length === 0) return NextResponse.json({ enviados: 0 }, { headers: noStore });
 
   const { data: ya } = await supabase
@@ -55,8 +55,8 @@ export async function POST(request: Request) {
     const { error: claim } = await supabase.from("push_avisos").insert({ visita_id: visita.id, tipo });
     if (claim) continue;
 
-    const creador = (visita as VisitaAviso & { creado_por: string | null }).creado_por;
-    const result = await sendPush(supabase, creador ? [creador] : null, {
+    // La máquina y la agenda son compartidas: el aviso llega a todos los dispositivos activados.
+    const result = await sendPush(supabase, null, {
       ...avisoTexto(visita, tipo, now),
       url: "/admin/agenda"
     }).catch(() => null);

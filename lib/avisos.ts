@@ -10,6 +10,7 @@ export type VisitaAviso = {
   fecha: string;
   hora: string;
   created_at: string;
+  tecnico?: string | null;
 };
 
 /** Diferencia en minutos entre la hora de Madrid y UTC en un instante dado (60 en invierno, 120 en verano). */
@@ -72,9 +73,10 @@ export function avisosPendientes(visitas: VisitaAviso[], now: Date, yaEnviados: 
 /** Texto del aviso. El de "1 día antes" dice Mañana u Hoy según el día real en Madrid en el momento de enviarlo. */
 export function avisoTexto(visita: VisitaAviso, tipo: TipoAviso, now: Date) {
   const lugar = visita.direccion ? ` · ${visita.direccion}` : "";
-  if (tipo === "1h") {
-    return { title: `Visita en 1 hora (${visita.hora})`, body: `${visita.cliente}${lugar}` };
-  }
+  // Los avisos llegan a todo el equipo: se indica quién lleva la visita.
+  const quien = visita.tecnico ? ` · ${visita.tecnico}` : "";
+  const body = `${visita.cliente}${lugar}${quien}`;
+  if (tipo === "1h") return { title: `Visita en 1 hora (${visita.hora})`, body };
   const dia = madridDate(now) === visita.fecha ? "Hoy" : "Mañana";
-  return { title: `${dia} a las ${visita.hora}`, body: `${visita.cliente}${lugar}` };
+  return { title: `${dia} a las ${visita.hora}`, body };
 }
