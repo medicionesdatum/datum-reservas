@@ -624,6 +624,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="flex items-center gap-4">
           <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
+          <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda</Link>
           {role === "equipo" ? (
             <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
           ) : (

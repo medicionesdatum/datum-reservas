@@ -329,6 +329,7 @@ export default function AdminDashboard() {
           <div className="text-right lg:mt-8 lg:text-left">
             <Link className="block text-xs text-slate-400 hover:text-datum-cyan" href="/">Ver reservas públicas</Link>
             <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/inmobiliarias">Inmobiliarias (mapa)</Link>
+            <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda de visitas</Link>
             <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
             <button className="mt-2 text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
           </div>
