@@ -12,6 +12,7 @@ import {
   type EstadoMedicion,
   type Medicion
 } from "@/lib/mediciones";
+import MedicionesStats from "@/components/MedicionesStats";
 
 type Status = "loading" | "ready" | "unauthorized" | "error";
 type Patch = Record<string, unknown>;
@@ -39,6 +40,7 @@ export default function MedicionesAdmin() {
   const [who, setWho] = useState("");
   const [query, setQuery] = useState("");
   const [today] = useState(todayLocal);
+  const [view, setView] = useState<"tabla" | "estadisticas">("tabla");
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -117,10 +119,15 @@ export default function MedicionesAdmin() {
       if (filter === "pendientes" && !isPending(item.estado)) return false;
       if (filter !== "pendientes" && filter !== "todas" && item.estado !== filter) return false;
       if (who && !item.responsables.includes(who)) return false;
-      if (text && !`${formatNumero(item)} ${item.direccion} ${item.notas ?? ""}`.toLowerCase().includes(text)) return false;
+      if (text && !`${formatNumero(item)} ${item.cliente ?? ""} ${item.direccion} ${item.notas ?? ""}`.toLowerCase().includes(text)) return false;
       return true;
     });
   }, [items, filter, who, query]);
+
+  const clientes = useMemo(
+    () => Array.from(new Set(items.map((item) => item.cliente?.trim()).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b)),
+    [items]
+  );
 
   if (status === "loading") return <Shell><p className="p-6 text-slate-300">Cargando mediciones…</p></Shell>;
 
@@ -147,8 +154,18 @@ export default function MedicionesAdmin() {
     );
   }
 
+  if (view === "estadisticas") {
+    return (
+      <Shell>
+        <Tabs onChange={setView} view={view} />
+        <MedicionesStats items={items} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
+      <Tabs onChange={setView} view={view} />
       <div className="flex flex-wrap items-center gap-2 border-b border-datum-line px-4 py-3 text-sm md:gap-3">
         <button className="rounded bg-datum-cyan px-4 py-2 font-semibold text-datum-ink disabled:opacity-50" disabled={creating} onClick={create} type="button">
           {creating ? "Creando…" : `+ Nueva medición (${String(nextNumber).padStart(3, "0")})`}
@@ -162,7 +179,7 @@ export default function MedicionesAdmin() {
           <option value="">Todos los responsables</option>
           {RESPONSABLES.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <input aria-label="Buscar" className="w-full min-w-48 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white outline-none placeholder:text-slate-500 focus:border-datum-cyan" onChange={(event) => setQuery(event.target.value)} placeholder="Buscar número, dirección o nota" value={query} />
+        <input aria-label="Buscar" className="w-full min-w-48 flex-1 rounded border border-datum-line bg-[#07111e] px-3 py-2 text-white outline-none placeholder:text-slate-500 focus:border-datum-cyan" onChange={(event) => setQuery(event.target.value)} placeholder="Buscar número, cliente, dirección o nota" value={query} />
         <p className="text-xs text-slate-400">
           {counts.pendientes} pendientes · <span className={counts.vencidas ? "font-semibold text-red-300" : ""}>{counts.vencidas} con entrega vencida</span> · {counts.hechas} hechas
         </p>
@@ -170,11 +187,15 @@ export default function MedicionesAdmin() {
       {message ? <p className="border-b border-datum-line bg-red-500/10 px-4 py-2 text-sm text-red-200" role="alert">{message}</p> : null}
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[1100px]">
+        <datalist id="clientes-mediciones">
+          {clientes.map((name) => <option key={name} value={name} />)}
+        </datalist>
+        <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[1350px]">
           <thead className="sticky top-0 z-10 hidden bg-[#091827] text-xs uppercase tracking-wide text-slate-400 md:table-header-group">
             <tr>
               <th className="w-20 px-3 py-2">Nº</th>
               <th className="min-w-72 px-3 py-2">Dirección</th>
+              <th className="min-w-56 px-3 py-2">Cliente</th>
               <th className="w-44 px-3 py-2">Fecha medición</th>
               <th className="w-44 px-3 py-2">Fecha entrega</th>
               <th className="w-56 px-3 py-2">Estado</th>
@@ -184,7 +205,7 @@ export default function MedicionesAdmin() {
           </thead>
           <tbody className="block md:table-row-group">
             {visible.length === 0 ? (
-              <tr className="block md:table-row"><td className="block px-3 py-8 text-center text-slate-400 md:table-cell" colSpan={7}>No hay mediciones con este filtro.</td></tr>
+              <tr className="block md:table-row"><td className="block px-3 py-8 text-center text-slate-400 md:table-cell" colSpan={8}>No hay mediciones con este filtro.</td></tr>
             ) : null}
             {visible.map((item) => (
               <Row item={item} key={item.id} onSave={(patch) => save(item.id, patch)} today={today} />
@@ -212,6 +233,11 @@ function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) =
       <td className="block px-1 py-1 md:table-cell">
         <Lbl>Dirección</Lbl>
         <TextCell className={cancelled ? "line-through" : ""} maxLength={200} onCommit={(value) => onSave({ direccion: value })} placeholder="Dirección (pendiente)" value={item.direccion} />
+      </td>
+      <td className="block px-1 py-1 md:table-cell">
+        <Lbl>Cliente</Lbl>
+        <TextCell list="clientes-mediciones" maxLength={120} onCommit={(value) => onSave({ cliente: value })} placeholder="Cliente (p. ej. DIEMAR)" value={item.cliente ?? ""} />
+        <TextCell inputMode="decimal" maxLength={12} onCommit={(value) => onSave({ importe: value })} placeholder="Importe € sin IVA" value={item.importe === null ? "" : String(item.importe)} />
       </td>
       <td className="block px-1 py-1 md:table-cell">
         <Lbl>Fecha medición</Lbl>
@@ -276,7 +302,7 @@ function Lbl({ children }: { children: React.ReactNode }) {
 }
 
 /** Texto editable que guarda al salir del campo, solo si cambió. */
-function TextCell({ value, onCommit, placeholder, maxLength, className = "" }: { value: string; onCommit: (value: string) => void; placeholder: string; maxLength: number; className?: string }) {
+function TextCell({ value, onCommit, placeholder, maxLength, className = "", list, inputMode }: { value: string; onCommit: (value: string) => void; placeholder: string; maxLength: number; className?: string; list?: string; inputMode?: "decimal" }) {
   const [draft, setDraft] = useState(value);
   const [synced, setSynced] = useState(value);
   if (value !== synced) {
@@ -287,6 +313,8 @@ function TextCell({ value, onCommit, placeholder, maxLength, className = "" }: {
   return (
     <input
       className={`${inputClass} ${className}`}
+      inputMode={inputMode}
+      list={list}
       maxLength={maxLength}
       onBlur={() => { if (draft.trim() !== value.trim()) onCommit(draft); }}
       onChange={(event) => setDraft(event.target.value)}
@@ -294,6 +322,26 @@ function TextCell({ value, onCommit, placeholder, maxLength, className = "" }: {
       placeholder={placeholder}
       value={draft}
     />
+  );
+}
+
+function Tabs({ view, onChange }: { view: "tabla" | "estadisticas"; onChange: (view: "tabla" | "estadisticas") => void }) {
+  const tabs = [["tabla", "Tabla"], ["estadisticas", "Estadísticas"]] as const;
+  return (
+    <div className="flex gap-1 border-b border-datum-line px-4 pt-2 text-sm" role="tablist">
+      {tabs.map(([id, label]) => (
+        <button
+          aria-selected={view === id}
+          className={`rounded-t border-b-2 px-4 py-2 ${view === id ? "border-datum-cyan font-semibold text-white" : "border-transparent text-slate-400 hover:text-white"}`}
+          key={id}
+          onClick={() => onChange(id)}
+          role="tab"
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 

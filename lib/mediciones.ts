@@ -15,6 +15,7 @@ export const RESPONSABLES = ["Dani", "Jonathan", "Olivia", "Alan", "Luis"] as co
 
 export const MAX_DIRECCION_LENGTH = 200;
 export const MAX_NOTAS_LENGTH = 1000;
+export const MAX_CLIENTE_LENGTH = 120;
 const MAX_RESPONSABLES = 6;
 const MAX_RESPONSABLE_LENGTH = 30;
 
@@ -33,6 +34,9 @@ export type Medicion = {
   notas: string | null;
   lat: number | null;
   lon: number | null;
+  /** Quién encargó el trabajo (p. ej. DIEMAR) y el total sin IVA: sirven para las estadísticas. */
+  cliente: string | null;
+  importe: number | null;
 };
 
 export type MedicionInput = Partial<
@@ -144,6 +148,24 @@ export function parseMedicionInput(body: unknown): { data?: Record<string, unkno
     const notas = typeof input.notas === "string" ? input.notas.trim() : "";
     if (notas.length > MAX_NOTAS_LENGTH) return { error: `Las notas no pueden superar ${MAX_NOTAS_LENGTH} caracteres.` };
     data.notas = notas || null;
+  }
+
+  if ("cliente" in input) {
+    if (input.cliente !== null && typeof input.cliente !== "string") return { error: "El cliente no es válido." };
+    const cliente = typeof input.cliente === "string" ? input.cliente.trim().replace(/\s+/g, " ") : "";
+    if (cliente.length > MAX_CLIENTE_LENGTH) return { error: `El cliente no puede superar ${MAX_CLIENTE_LENGTH} caracteres.` };
+    data.cliente = cliente || null;
+  }
+
+  if ("importe" in input) {
+    const raw = input.importe;
+    if (raw === null || raw === "") {
+      data.importe = null;
+    } else {
+      const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim().replace(",", ".")) : NaN;
+      if (!Number.isFinite(value) || value < 0 || value > 1_000_000) return { error: "El importe no es válido." };
+      data.importe = Math.round(value * 100) / 100;
+    }
   }
 
   const coords = readCoords(input);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminAccess, type AdminAccess } from "@/lib/admin-auth";
 import { getAllowedSlots } from "@/lib/availability";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
+import { actualizarMedicionDeVisita, borrarMedicionDeVisita, crearMedicionDeVisita } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { parseVisitaInput, visitasSolapan, type Visita } from "@/lib/visitas";
 
@@ -129,6 +130,8 @@ export async function POST(request: Request) {
     .single();
   if (error) return failure("No se pudo guardar la visita.");
   await syncBlock(supabase, data as Visita);
+  // Toda visita apuntada pasa a la tabla de mediciones.
+  await crearMedicionDeVisita(supabase, data as Visita);
   return NextResponse.json({ visita: data }, { status: 201, headers: noStore });
 }
 
@@ -169,6 +172,7 @@ export async function PATCH(request: Request) {
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la visita." }, { status: 404, headers: noStore });
   await syncBlock(supabase, data as Visita);
+  await actualizarMedicionDeVisita(supabase, data as Visita);
   return NextResponse.json({ visita: data, aviso }, { headers: noStore });
 }
 
@@ -186,7 +190,8 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Solo puedes borrar las visitas que apuntaste tú." }, { status: 403, headers: noStore });
   }
 
-  // El bloqueo asociado se borra solo (on delete cascade).
+  // Su medición se quita si aún no ha avanzado; el bloqueo asociado se borra solo (on delete cascade).
+  await borrarMedicionDeVisita(supabase, id);
   const { error } = await supabase.from("visitas").delete().eq("id", id);
   if (error) return failure("No se pudo borrar la visita.");
   return NextResponse.json({ ok: true }, { headers: noStore });
