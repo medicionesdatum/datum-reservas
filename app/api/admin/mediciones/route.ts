@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { getAdminIdentity, isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
 import { parseMedicionInput } from "@/lib/mediciones";
+import { sincronizarReservas } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Datos de clientes (direcciones y entregas): nunca en caché y solo con sesión.
 const noStore = { "Cache-Control": "no-store" };
 const columns =
-  "id,numero,sufijo,direccion,fecha_medicion,sin_medicion,fecha_entrega_parcial,fecha_entrega,estado,responsables,responsable_o,notas,lat,lon";
+  "id,numero,sufijo,direccion,fecha_medicion,sin_medicion,fecha_entrega_parcial,fecha_entrega,estado,responsables,responsable_o,notas,lat,lon,cliente,importe";
 
 function unauthorized() {
   return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
@@ -26,6 +27,8 @@ export async function GET(request: Request) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return notConfigured();
 
+  // Las reservas web nuevas con señal pagada entran solas en la tabla.
+  await sincronizarReservas(supabase);
   const { data, error } = await supabase
     .from("mediciones")
     .select(columns)
