@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminIdentity, isTeamOrAdminAuthorized } from "@/lib/admin-auth";
-import { coordinatesFor } from "@/lib/geocode";
+import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
 import { parseMedicionInput } from "@/lib/mediciones";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -68,11 +68,13 @@ export async function PATCH(request: Request) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return notConfigured();
 
+  // Si llega un punto del mapa colocado a mano, manda sobre el que saldría de la dirección.
+  const { coords, aviso } = await coordinatesForEdit(parsed.data.direccion, "lat" in parsed.data);
   const { data, error } = await supabase
     .from("mediciones")
     .update({
       ...parsed.data,
-      ...(typeof parsed.data.direccion === "string" ? await coordinatesFor(parsed.data.direccion) : {}),
+      ...coords,
       updated_at: new Date().toISOString()
     })
     .eq("id", id)
@@ -80,7 +82,7 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la medición." }, { status: 404, headers: noStore });
-  return NextResponse.json({ medicion: data }, { headers: noStore });
+  return NextResponse.json({ medicion: data, aviso }, { headers: noStore });
 }
 
 /** Borrar es solo del propietario; lo normal es marcarla como cancelada. */

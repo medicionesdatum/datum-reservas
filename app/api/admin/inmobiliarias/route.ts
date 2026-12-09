@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { geocodeAddress } from "@/lib/geocode";
-import { parseInmobiliariaDatos, parseInmobiliariaUpdate } from "@/lib/inmobiliarias";
+import { parseInmobiliariaBulk, parseInmobiliariaDatos, parseInmobiliariaUpdate } from "@/lib/inmobiliarias";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Datos de contacto: nunca en caché y solo con sesión de administrador.
@@ -40,12 +40,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
   }
 
+  const body = await request.json().catch(() => null);
+  // Varias agencias a la vez (selección en la lista del mapa).
+  if (body && typeof body === "object" && "ids" in body) return updateBulk(body);
+
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return NextResponse.json({ error: "Agencia no válida." }, { status: 400, headers: noStore });
   }
 
-  const body = await request.json().catch(() => null);
   if (body && typeof body === "object" && "datos" in body) return updateDatos(id, (body as { datos: unknown }).datos);
   const today = new Date().toISOString().slice(0, 10);
   const parsed = parseInmobiliariaUpdate(body, today);
@@ -75,6 +78,29 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "No se encontró la agencia." }, { status: 404, headers: noStore });
   }
   return NextResponse.json({ inmobiliaria: data }, { headers: noStore });
+}
+
+/** Marca varias agencias como visitadas o con el folleto enviado por email, de una vez. */
+async function updateBulk(body: unknown) {
+  const parsed = parseInmobiliariaBulk(body, new Date().toISOString().slice(0, 10));
+  if (!parsed.data) return NextResponse.json({ error: parsed.error }, { status: 400, headers: noStore });
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json({ error: "La base de datos no está configurada." }, { status: 503, headers: noStore });
+  }
+
+  let query = supabase
+    .from("inmobiliarias")
+    .update({ ...parsed.data.update, updated_at: new Date().toISOString() })
+    .in("id", parsed.data.ids);
+  if (parsed.data.requiresEmail) query = query.not("email", "is", null).neq("email", "");
+  const { data, error } = await query.select("id,visitada,fecha_visita,notas,folleto_email,fecha_folleto_email");
+  if (error) return NextResponse.json({ error: "No se pudo guardar el cambio." }, { status: 500, headers: noStore });
+  const updated = data ?? [];
+  return NextResponse.json(
+    { inmobiliarias: updated, omitidas: parsed.data.ids.length - updated.length },
+    { headers: noStore }
+  );
 }
 
 /** Busca el punto de una dirección; null si no se encuentra o el servicio no responde. */
