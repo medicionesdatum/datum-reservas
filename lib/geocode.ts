@@ -93,3 +93,18 @@ export async function coordinatesFor(direccion: string): Promise<{ lat: number |
     return { lat: null, lon: null };
   }
 }
+
+/**
+ * Punto nuevo cuando se edita la dirección. Si se colocó el punto a mano (`manual`) no se busca nada;
+ * si la dirección no se encuentra, el punto anterior se conserva y se avisa.
+ */
+export async function coordinatesForEdit(direccion: unknown, manual: boolean) {
+  const none = { coords: {} as { lat?: number; lon?: number }, aviso: null as string | null };
+  if (manual || typeof direccion !== "string" || !direccion.trim()) return none;
+  const found = await coordinatesFor(direccion);
+  if (found.lat !== null && found.lon !== null) return { coords: found, aviso: null as string | null };
+  return {
+    coords: none.coords,
+    aviso: "No se encontró la nueva dirección en el mapa: el punto se queda donde estaba. Puedes colocarlo a mano."
+  };
+}

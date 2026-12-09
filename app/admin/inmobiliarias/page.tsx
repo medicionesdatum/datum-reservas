@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import InmobiliariasAdmin from "@/components/InmobiliariasAdmin";
 
 export const metadata: Metadata = {
-  title: { absolute: "Inmobiliarias | DATUM" },
+  title: { absolute: "Mapa | DATUM" },
   robots: { index: false, follow: false }
 };
 

@@ -83,6 +83,61 @@ export function parseInmobiliariaUpdate(
   return { data };
 }
 
+export const MAX_BULK = 800;
+
+export type InmobiliariaBulk = {
+  ids: string[];
+  update: Record<string, unknown>;
+  /** Marcar el folleto por email solo tiene sentido en agencias que tienen email. */
+  requiresEmail: boolean;
+};
+
+/**
+ * Valida el cambio de varias agencias a la vez: o bien "visitada", o bien "folleto enviado por email"
+ * (con una fecha opcional; si no llega se usa `today`).
+ */
+export function parseInmobiliariaBulk(body: unknown, today: string): { data?: InmobiliariaBulk; error?: string } {
+  if (!body || typeof body !== "object") return { error: "Datos no válidos." };
+  const input = body as Record<string, unknown>;
+
+  if (!Array.isArray(input.ids) || input.ids.length === 0) return { error: "Elige al menos una agencia." };
+  if (input.ids.length > MAX_BULK) return { error: `Como máximo ${MAX_BULK} agencias a la vez.` };
+  const ids: string[] = [];
+  for (const id of input.ids) {
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return { error: "Una agencia no es válida." };
+    if (!ids.includes(id)) ids.push(id);
+  }
+
+  const hasVisited = input.visitada !== undefined;
+  const hasMail = input.folletoEmail !== undefined;
+  if (hasVisited === hasMail) return { error: "Indica qué marcar: visitada o folleto enviado por email." };
+
+  let fecha = today;
+  if (input.fecha !== undefined && input.fecha !== null && input.fecha !== "") {
+    if (typeof input.fecha !== "string" || !isValidDate(input.fecha.trim())) return { error: "La fecha no es válida." };
+    fecha = input.fecha.trim();
+  }
+
+  if (hasVisited) {
+    if (typeof input.visitada !== "boolean") return { error: "Indica si las agencias están visitadas." };
+    return {
+      data: {
+        ids,
+        update: { visitada: input.visitada, fecha_visita: input.visitada ? fecha : null },
+        requiresEmail: false
+      }
+    };
+  }
+  if (typeof input.folletoEmail !== "boolean") return { error: "Indica si el folleto se envió por email." };
+  return {
+    data: {
+      ids,
+      update: { folleto_email: input.folletoEmail, fecha_folleto_email: input.folletoEmail ? fecha : null },
+      requiresEmail: input.folletoEmail
+    }
+  };
+}
+
 export type ContactLevel = "completo" | "parcial" | "ninguno";
 
 /** Qué datos de contacto hay de una agencia: sirve para saber qué pedir en la visita. */

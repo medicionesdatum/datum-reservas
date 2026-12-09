@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import Link from "next/link";
 import InmobiliariaForm from "@/components/InmobiliariaForm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Circle, CircleMarker, LayerGroup, Map as LeafletMap } from "leaflet";
+import type { Circle, CircleMarker, LayerGroup, LeafletMouseEvent, Map as LeafletMap } from "leaflet";
 import {
   MAX_NOTAS_LENGTH,
   contactInfo,
@@ -47,6 +47,47 @@ function formatDate(value: string | null) {
   return `${d}/${m}/${y}`;
 }
 
+/** Campo para corregir la dirección de un punto del mapa y, si el buscador lo deja mal, colocarlo a mano. */
+function editorDireccion(initial: string, onSave: (direccion: string) => Promise<string | null>, onPlace: () => void) {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "margin-top:10px;padding-top:8px;border-top:1px solid #cbd5e1;font-size:12px";
+  const label = document.createElement("label");
+  label.append("Dirección");
+  const input = document.createElement("input");
+  input.value = initial;
+  input.maxLength = 200;
+  input.style.cssText = "display:block;width:100%;margin-top:2px;padding:4px;font-size:13px;box-sizing:border-box";
+  label.append(input);
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px";
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "Guardar dirección";
+  save.style.cssText = "padding:4px 8px;font-size:12px;cursor:pointer";
+  const place = document.createElement("button");
+  place.type = "button";
+  place.textContent = "Colocar a mano en el mapa";
+  place.style.cssText = "padding:4px 8px;font-size:12px;cursor:pointer";
+  const feedback = document.createElement("div");
+  feedback.style.cssText = "margin-top:4px;font-size:12px;color:#b91c1c";
+  save.addEventListener("click", () => {
+    const value = input.value.trim();
+    if (!value || value === initial.trim()) return;
+    save.disabled = true;
+    feedback.style.color = "#475569";
+    feedback.textContent = "Buscando la dirección…";
+    void onSave(value).then((error) => {
+      save.disabled = false;
+      feedback.style.color = "#b91c1c";
+      feedback.textContent = error ?? "";
+    });
+  });
+  place.addEventListener("click", onPlace);
+  row.append(save, place);
+  wrap.append(label, row, feedback);
+  return wrap;
+}
+
 export default function InmobiliariasAdmin() {
   const [status, setStatus] = useState<Status>("loading");
   const [message, setMessage] = useState("");
@@ -82,6 +123,14 @@ export default function InmobiliariasAdmin() {
   const [showMedPending, setShowMedPending] = useState(true);
   const [showMedDone, setShowMedDone] = useState(true);
   const [mapReady, setMapReady] = useState(false);
+  const [placing, setPlacing] = useState<{ kind: "med" | "visita"; id: string; label: string } | null>(null);
+  const [toast, setToast] = useState("");
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const [selectMode, setSelectMode] = useState(false);
+  const [bulkDate, setBulkDate] = useState(todayValue);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState("");
+  const anchorRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -185,17 +234,36 @@ export default function InmobiliariasAdmin() {
     setSearchError("");
   }
 
-  // Cambia el estado de una medición desde su ficha del mapa (misma API que la tabla de mediciones).
-  const saveMedEstado = useCallback(async (id: string, estado: string): Promise<string | null> => {
+  // Cambia datos de una medición desde su ficha del mapa (misma API que la tabla de mediciones).
+  const saveMed = useCallback(async (id: string, patch: Record<string, unknown>): Promise<string | null> => {
     try {
       const response = await fetch(`/api/admin/mediciones?id=${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ estado })
+        body: JSON.stringify(patch)
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
       setMediciones((current) => current.map((item) => (item.id === id ? (payload.medicion as Medicion) : item)));
+      if (payload.aviso) setToast(payload.aviso);
+      return null;
+    } catch {
+      return "No se pudo conectar. Inténtalo de nuevo.";
+    }
+  }, []);
+
+  // Lo mismo para una visita de la agenda (un compañero solo puede cambiar las suyas).
+  const saveVisita = useCallback(async (id: string, patch: Record<string, unknown>): Promise<string | null> => {
+    try {
+      const response = await fetch(`/api/admin/visitas?id=${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
+      setVisitas((current) => current.map((item) => (item.id === id ? (payload.visita as Visita) : item)));
+      if (payload.aviso) setToast(payload.aviso);
       return null;
     } catch {
       return "No se pudo conectar. Inténtalo de nuevo.";
@@ -272,17 +340,20 @@ export default function InmobiliariasAdmin() {
         const contact = CONTACT_STYLE[contactInfo(item).level];
         const isSelected = item.id === selectedId;
         const marker = L.circleMarker([item.lat, item.lon], {
-          radius: isSelected ? 11 : 8,
+          radius: isSelected ? 11 : 7,
           color: isSelected ? "#ffffff" : contact.color,
           weight: isSelected ? 4 : contact.weight,
           dashArray: isSelected ? undefined : contact.dashArray,
           fillColor: item.visitada ? COLOR_VISITED : COLOR_PENDING,
-          fillOpacity: 0.95
+          fillOpacity: 0.75
         }).addTo(map);
         marker.bindTooltip(item.nombre);
         marker.on("click", () => setSelectedId(item.id));
         markersRef.current.set(item.id, marker);
       }
+      // Lo importante (visitas y mediciones) se queda por encima de las agencias.
+      medMarkersRef.current.forEach((marker) => marker.bringToFront());
+      visitMarkersRef.current.forEach((marker) => marker.bringToFront());
     });
     return () => {
       cancelled = true;
@@ -337,7 +408,7 @@ export default function InmobiliariasAdmin() {
         select.addEventListener("change", () => {
           select.disabled = true;
           feedback.textContent = "";
-          void saveMedEstado(m.id, select.value).then((error) => {
+          void saveMed(m.id, { estado: select.value }).then((error) => {
             select.disabled = false;
             if (error) {
               select.value = m.estado;
@@ -347,15 +418,26 @@ export default function InmobiliariasAdmin() {
         });
         change.append(select);
         box.append(change, feedback);
+        box.append(
+          editorDireccion(
+            m.direccion,
+            (direccion) => saveMed(m.id, { direccion }),
+            () => {
+              map.closePopup();
+              setPlacing({ kind: "med", id: m.id, label: `Medición ${formatNumero(m)}` });
+            }
+          )
+        );
         marker.bindPopup(box);
         marker.bindTooltip(`${formatNumero(m)} · ${m.direccion}`);
         medMarkersRef.current.set(m.id, marker);
       }
+      visitMarkersRef.current.forEach((marker) => marker.bringToFront());
     });
     return () => {
       cancelled = true;
     };
-  }, [visibleMed, mapReady, saveMedEstado]);
+  }, [visibleMed, mapReady, saveMed]);
 
   // Capa de visitas apuntadas en la agenda: el color es el de quien la lleva.
   useEffect(() => {
@@ -397,6 +479,16 @@ export default function InmobiliariasAdmin() {
         agenda.textContent = "Abrir la agenda";
         agenda.style.cssText = "display:block;margin-top:6px";
         box.append(agenda);
+        box.append(
+          editorDireccion(
+            v.direccion,
+            (direccion) => saveVisita(v.id, { direccion }),
+            () => {
+              map.closePopup();
+              setPlacing({ kind: "visita", id: v.id, label: `Visita de ${v.cliente}` });
+            }
+          )
+        );
         marker.bindPopup(box);
         marker.bindTooltip(`${v.hora} · ${v.cliente} · ${v.tecnico ?? "sin asignar"}`);
         visitMarkersRef.current.set(v.id, marker);
@@ -405,7 +497,38 @@ export default function InmobiliariasAdmin() {
     return () => {
       cancelled = true;
     };
-  }, [visibleVis, mapReady]);
+  }, [visibleVis, mapReady, saveVisita]);
+
+  // Colocar a mano: el siguiente clic en el mapa fija el punto de la medición o la visita elegida.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !placing) return;
+    const container = map.getContainer();
+    container.style.cursor = "crosshair";
+    const onClick = (event: LeafletMouseEvent) => {
+      const patch = { lat: event.latlng.lat, lon: event.latlng.lng };
+      const request = placing.kind === "med" ? saveMed(placing.id, patch) : saveVisita(placing.id, patch);
+      void request.then((error) => setToast(error ?? "Punto colocado."));
+      setPlacing(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPlacing(null);
+    };
+    map.once("click", onClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      container.style.cursor = "";
+      map.off("click", onClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [placing, mapReady, saveMed, saveVisita]);
+
+  // El aviso de la esquina del mapa se quita solo.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 7000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // Pinta la dirección buscada y el radio; ajusta el mapa para ver las agencias cercanas.
   useEffect(() => {
@@ -470,6 +593,68 @@ export default function InmobiliariasAdmin() {
     setItems((current) => current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
   }
 
+  // Selección de varias agencias de la lista: Ctrl+clic suma una, Mayús+clic suma un tramo.
+  const selectedList = useMemo(() => listedItems.filter((item) => checked.has(item.id)), [listedItems, checked]);
+
+  function onRowClick(event: React.MouseEvent, item: Inmobiliaria, index: number) {
+    if (event.shiftKey && anchorRef.current !== null) {
+      const from = Math.min(anchorRef.current, index);
+      const to = Math.max(anchorRef.current, index);
+      setChecked((current) => {
+        const next = new Set(current);
+        for (const entry of listedItems.slice(from, to + 1)) next.add(entry.id);
+        return next;
+      });
+      return;
+    }
+    anchorRef.current = index;
+    if (event.ctrlKey || event.metaKey || selectMode) {
+      setChecked((current) => {
+        const next = new Set(current);
+        if (next.has(item.id)) next.delete(item.id);
+        else next.add(item.id);
+        return next;
+      });
+      return;
+    }
+    focusItem(item);
+  }
+
+  async function applyBulk(change: { visitada: boolean } | { folletoEmail: boolean }) {
+    const ids = selectedList.map((item) => item.id);
+    if (ids.length === 0) return;
+    const what =
+      "visitada" in change
+        ? change.visitada ? "como visitadas" : "como NO visitadas"
+        : change.folletoEmail ? "con el folleto enviado por email" : "sin el folleto enviado por email";
+    const day = ("visitada" in change ? change.visitada : change.folletoEmail) ? ` (fecha ${formatDate(bulkDate)})` : "";
+    if (!window.confirm(`¿Marcar ${ids.length} ${ids.length === 1 ? "agencia" : "agencias"} ${what}${day}?`)) return;
+    setBulkBusy(true);
+    setBulkMessage("");
+    try {
+      const response = await fetch("/api/admin/inmobiliarias", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, ...change, fecha: bulkDate })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setBulkMessage(payload.error ?? "No se pudo guardar el cambio.");
+        return;
+      }
+      const updated = (payload.inmobiliarias ?? []) as Pick<Inmobiliaria, "id" | "visitada" | "fecha_visita" | "notas" | "folleto_email" | "fecha_folleto_email">[];
+      const byId = new Map(updated.map((entry) => [entry.id, entry]));
+      setItems((current) => current.map((item) => (byId.has(item.id) ? { ...item, ...byId.get(item.id) } : item)));
+      setChecked(new Set());
+      const skipped = Number(payload.omitidas) || 0;
+      setBulkMessage(`Hecho: ${updated.length} ${updated.length === 1 ? "agencia marcada" : "agencias marcadas"}.${skipped ? ` ${skipped} sin email: no se marcaron.` : ""}`);
+    } catch {
+      setBulkMessage("No se pudo conectar. Inténtalo de nuevo.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   if (status === "loading") {
     return <Shell><p className="p-6 text-slate-300">Cargando agencias…</p></Shell>;
   }
@@ -513,26 +698,41 @@ export default function InmobiliariasAdmin() {
           <span aria-hidden="true">{filtersOpen ? "▲" : "▼"}</span>
         </button>
         <aside className="flex w-full shrink-0 flex-col lg:shrink border-b border-datum-line bg-[#091827] lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r">
-          <div className="flex flex-wrap items-center gap-2 border-b border-datum-line p-3 text-xs">
-            <span className="text-slate-400">Capas:</span>
-            <LayerChip checked={showAgencias} color={COLOR_PENDING} label="Inmobiliarias" onChange={setShowAgencias} />
-            <LayerChip checked={showMedPending} color={COLOR_MED_PENDING} label={`Mediciones pendientes (${medCounts.pending})`} onChange={setShowMedPending} />
-            <LayerChip checked={showMedDone} color={COLOR_MED_DONE} label={`Mediciones hechas (${medCounts.done})`} onChange={setShowMedDone} />
-            <LayerChip checked={showVisitas} color={COLOR_VISIT_CHIP} label={`Visitas próximas (${placedVis.length})`} onChange={setShowVisitas} />
-            <button
-              className="rounded-full bg-datum-cyan px-3 py-1.5 font-semibold text-datum-ink"
-              onClick={() => { setSelectedId(null); setAdding(true); }}
-              type="button"
-            >
-              + Añadir inmobiliaria
-            </button>
-            {visibleMed.length > 0 || visibleVis.length > 0 ? (
-              <button className="rounded-full border border-datum-line px-3 py-1.5 text-datum-cyan hover:border-datum-cyan" onClick={fitMediciones} type="button">
-                Ver mediciones y visitas
+          <div className="space-y-2 border-b border-datum-line p-3 text-xs">
+            <p className="font-semibold uppercase tracking-wide text-slate-400">Qué ver en el mapa</p>
+            <div className="space-y-1">
+              <LayerRow checked={showVisitas} color={COLOR_VISIT_CHIP} count={placedVis.length} label="Visitas próximas" onChange={setShowVisitas} />
+              <LayerRow checked={showMedPending} color={COLOR_MED_PENDING} count={medCounts.pending} label="Mediciones pendientes" onChange={setShowMedPending} />
+              <LayerRow checked={showMedDone} color={COLOR_MED_DONE} count={medCounts.done} label="Mediciones hechas" onChange={setShowMedDone} />
+              <LayerRow checked={showAgencias} color={COLOR_PENDING} count={filtered.length} label="Inmobiliarias" onChange={setShowAgencias} />
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                className="rounded bg-datum-cyan px-3 py-1.5 font-semibold text-datum-ink"
+                onClick={() => { setSelectedId(null); setAdding(true); }}
+                type="button"
+              >
+                + Añadir inmobiliaria
               </button>
-            ) : null}
-            {medCounts.unplaced > 0 ? <span className="w-full text-slate-400">{medCounts.unplaced} pendientes sin ubicar en el mapa (dirección sin escribir o no encontrada).</span> : null}
-            {upcomingVis.length > placedVis.length ? <span className="w-full text-slate-400">{upcomingVis.length - placedVis.length} visitas próximas sin ubicar en el mapa (sin dirección o no encontrada).</span> : null}
+              {visibleMed.length > 0 || visibleVis.length > 0 ? (
+                <button className="rounded border border-datum-line px-3 py-1.5 text-datum-cyan hover:border-datum-cyan" onClick={fitMediciones} type="button">
+                  Ver mediciones y visitas
+                </button>
+              ) : null}
+              {showAgencias ? (
+                <button
+                  aria-pressed={selectMode}
+                  className={`rounded border px-3 py-1.5 ${selectMode ? "border-datum-cyan bg-datum-cyan/10 text-white" : "border-datum-line text-slate-300 hover:border-datum-cyan"}`}
+                  onClick={() => setSelectMode((on) => !on)}
+                  title="En el ordenador también vale Ctrl+clic o Mayús+clic sobre la lista"
+                  type="button"
+                >
+                  Seleccionar varias
+                </button>
+              ) : null}
+            </div>
+            {medCounts.unplaced > 0 ? <p className="text-slate-400">{medCounts.unplaced} pendientes sin ubicar en el mapa (dirección sin escribir o no encontrada).</p> : null}
+            {upcomingVis.length > placedVis.length ? <p className="text-slate-400">{upcomingVis.length - placedVis.length} visitas próximas sin ubicar en el mapa (sin dirección o no encontrada).</p> : null}
           </div>
           <div className={`${filtersOpen ? "" : "hidden"} space-y-2 p-3 lg:block`}>
             <p className="text-xs text-slate-400">
@@ -653,6 +853,47 @@ export default function InmobiliariasAdmin() {
               </div>
             </div>
           </div>
+          {showAgencias && (selectMode || selectedList.length > 0 || bulkMessage) ? (
+            <div className="space-y-2 border-t border-datum-line bg-[#0c2236] p-3 text-xs">
+              <p className="text-slate-200">
+                <strong className="text-white">{selectedList.length}</strong> {selectedList.length === 1 ? "agencia elegida" : "agencias elegidas"}.
+                <span className="text-slate-400"> Ctrl+clic suma una; Mayús+clic suma un tramo.</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button className="rounded border border-datum-line px-2 py-1 text-slate-200 hover:border-datum-cyan" onClick={() => setChecked(new Set(listedItems.map((item) => item.id)))} type="button">
+                  Elegir las {listedItems.length} de la lista
+                </button>
+                <button className="rounded border border-datum-line px-2 py-1 text-slate-200 hover:border-datum-cyan disabled:opacity-50" disabled={selectedList.length === 0} onClick={() => setChecked(new Set())} type="button">
+                  Quitar la selección
+                </button>
+              </div>
+              <label className="flex items-center gap-2 text-slate-300">
+                Fecha
+                <input
+                  className="rounded border border-datum-line bg-[#07111e] px-2 py-1 text-white [color-scheme:dark]"
+                  max={todayValue()}
+                  onChange={(event) => setBulkDate(event.target.value || todayValue())}
+                  type="date"
+                  value={bulkDate}
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button className="rounded bg-datum-cyan px-2 py-1.5 font-semibold text-datum-ink disabled:opacity-50" disabled={bulkBusy || selectedList.length === 0} onClick={() => void applyBulk({ folletoEmail: true })} type="button">
+                  Folleto enviado por email
+                </button>
+                <button className="rounded bg-emerald-500 px-2 py-1.5 font-semibold text-white disabled:opacity-50" disabled={bulkBusy || selectedList.length === 0} onClick={() => void applyBulk({ visitada: true })} type="button">
+                  Visitadas
+                </button>
+                <button className="rounded border border-datum-line px-2 py-1.5 text-slate-300 disabled:opacity-50" disabled={bulkBusy || selectedList.length === 0} onClick={() => void applyBulk({ folletoEmail: false })} type="button">
+                  Quitar «email enviado»
+                </button>
+                <button className="rounded border border-datum-line px-2 py-1.5 text-slate-300 disabled:opacity-50" disabled={bulkBusy || selectedList.length === 0} onClick={() => void applyBulk({ visitada: false })} type="button">
+                  Quitar «visitada»
+                </button>
+              </div>
+              {bulkMessage ? <p className="text-slate-200" role="status">{bulkMessage}</p> : null}
+            </div>
+          ) : null}
           <ul className="max-h-80 min-h-0 overflow-y-auto border-t lg:max-h-none lg:flex-1 border-datum-line">
             {!showAgencias
               ? visibleVis.map((v) => (
@@ -694,13 +935,18 @@ export default function InmobiliariasAdmin() {
                   </li>
                 ))
               : null}
-            {listedItems.map((item) => (
+            {listedItems.map((item, index) => (
               <li key={item.id}>
                 <button
-                  className={`flex w-full items-start gap-2 border-b border-datum-line px-3 py-2 text-left text-sm hover:bg-white/5 ${item.id === selectedId ? "bg-white/10" : ""}`}
-                  onClick={() => focusItem(item)}
+                  className={`flex w-full select-none items-start gap-2 border-b border-datum-line px-3 py-2 text-left text-sm hover:bg-white/5 ${checked.has(item.id) ? "bg-datum-cyan/15" : item.id === selectedId ? "bg-white/10" : ""}`}
+                  onClick={(event) => onRowClick(event, item, index)}
                   type="button"
                 >
+                  {selectMode || checked.size > 0 ? (
+                    <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[11px] ${checked.has(item.id) ? "border-datum-cyan bg-datum-cyan text-datum-ink" : "border-slate-500"}`}>
+                      {checked.has(item.id) ? "✓" : ""}
+                    </span>
+                  ) : null}
                   <span className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: item.visitada ? COLOR_VISITED : COLOR_PENDING }} />
                   <span>
                     <span className="block font-semibold text-white">{item.nombre}</span>
@@ -719,6 +965,17 @@ export default function InmobiliariasAdmin() {
         </aside>
         <div className="relative h-[65vh] min-h-[320px] shrink-0 lg:h-auto lg:flex-1 lg:shrink">
           <div className="absolute inset-0" ref={mapElement} />
+          {placing ? (
+            <div className="absolute left-1/2 top-3 z-[1000] flex max-w-[92%] -translate-x-1/2 items-center gap-3 rounded border border-datum-cyan bg-[#091827] px-4 py-2 text-sm text-white shadow-xl" role="status">
+              <span>Haz clic en el mapa donde está: <strong>{placing.label}</strong></span>
+              <button className="text-datum-cyan" onClick={() => setPlacing(null)} type="button">Cancelar</button>
+            </div>
+          ) : toast ? (
+            <div className="absolute left-1/2 top-3 z-[1000] flex max-w-[92%] -translate-x-1/2 items-center gap-3 rounded border border-datum-line bg-[#091827] px-4 py-2 text-sm text-slate-100 shadow-xl" role="status">
+              <span>{toast}</span>
+              <button aria-label="Cerrar aviso" className="text-slate-400" onClick={() => setToast("")} type="button">✕</button>
+            </div>
+          ) : null}
           {adding ? (
             <div className="absolute inset-x-2 bottom-2 z-[1000] max-h-[85%] overflow-y-auto rounded border border-datum-line bg-[#091827] p-4 shadow-xl lg:inset-x-auto lg:right-3 lg:top-3 lg:bottom-auto lg:w-[340px]">
               <p className="mb-3 font-semibold text-white">Añadir inmobiliaria</p>
@@ -740,12 +997,13 @@ export default function InmobiliariasAdmin() {
   );
 }
 
-function LayerChip({ checked, color, label, onChange }: { checked: boolean; color: string; label: string; onChange: (value: boolean) => void }) {
+function LayerRow({ checked, color, count, label, onChange }: { checked: boolean; color: string; count: number; label: string; onChange: (value: boolean) => void }) {
   return (
-    <label className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 ${checked ? "border-datum-cyan bg-datum-cyan/10 text-white" : "border-datum-line text-slate-400"}`}>
+    <label className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-1.5 ${checked ? "border-datum-cyan/60 bg-datum-cyan/10 text-white" : "border-datum-line text-slate-400"}`}>
       <input checked={checked} className="sr-only" onChange={(event) => onChange(event.target.checked)} type="checkbox" />
-      <span className="inline-block h-3 w-3 rounded-full" style={{ background: checked ? color : "transparent", border: `2px solid ${color}` }} />
-      {label}
+      <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: checked ? color : "transparent", border: `2px solid ${color}` }} />
+      <span className="flex-1">{label}</span>
+      <span className="tabular-nums text-slate-400">{count}</span>
     </label>
   );
 }
@@ -784,7 +1042,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex h-dvh flex-col bg-[#07111e] text-white">
       <header className="flex items-center justify-between border-b border-datum-line bg-[#091827] px-4 py-3">
         <div>
-          <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Inmobiliarias</span></p>
+          <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Mapa</span></p>
         </div>
         <nav className="flex items-center gap-4">
           <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>

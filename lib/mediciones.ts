@@ -1,3 +1,5 @@
+import { readCoords } from "@/lib/coordenadas";
+
 export const ESTADOS = ["pendiente_medicion_planos", "pendiente_planos", "hecho", "cancelado"] as const;
 export type EstadoMedicion = (typeof ESTADOS)[number];
 
@@ -142,6 +144,13 @@ export function parseMedicionInput(body: unknown): { data?: Record<string, unkno
     const notas = typeof input.notas === "string" ? input.notas.trim() : "";
     if (notas.length > MAX_NOTAS_LENGTH) return { error: `Las notas no pueden superar ${MAX_NOTAS_LENGTH} caracteres.` };
     data.notas = notas || null;
+  }
+
+  const coords = readCoords(input);
+  if (coords.error) return { error: coords.error };
+  if (coords.value) {
+    data.lat = coords.value.lat;
+    data.lon = coords.value.lon;
   }
 
   return { data };

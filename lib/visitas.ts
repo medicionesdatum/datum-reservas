@@ -1,3 +1,5 @@
+import { readCoords } from "@/lib/coordenadas";
+
 /**
  * Quién puede llevar una visita: solo el equipo de DATUM. Olivia, Alan y Luis figuran en mediciones antiguas
  * (prácticas y colaboraciones puntuales de DOGROUP), pero no llevan visitas.
@@ -29,7 +31,7 @@ export type Visita = {
   lon: number | null;
 };
 
-export type VisitaDatos = Partial<Omit<Visita, "id" | "creado_por" | "lat" | "lon">>;
+export type VisitaDatos = Partial<Omit<Visita, "id" | "creado_por" | "lat" | "lon">> & { lat?: number; lon?: number };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -125,6 +127,13 @@ export function parseVisitaInput(
 
   if (data.hora && data.hora_fin && data.hora_fin <= data.hora) {
     return { error: "La hora de fin debe ser posterior a la de inicio." };
+  }
+
+  const coords = readCoords(input);
+  if (coords.error) return { error: coords.error };
+  if (coords.value) {
+    data.lat = coords.value.lat;
+    data.lon = coords.value.lon;
   }
 
   return { data };

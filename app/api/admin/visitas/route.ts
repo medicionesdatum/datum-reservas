@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, type AdminAccess } from "@/lib/admin-auth";
 import { getAllowedSlots } from "@/lib/availability";
-import { coordinatesFor } from "@/lib/geocode";
+import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { parseVisitaInput, visitasSolapan, type Visita } from "@/lib/visitas";
 
@@ -154,11 +154,13 @@ export async function PATCH(request: Request) {
   const conflict = await findConflict(supabase, { ...(current as Visita), ...parsed.data });
   if (conflict) return NextResponse.json({ error: conflict }, { status: 409, headers: noStore });
 
+  // Si llega un punto del mapa colocado a mano, manda sobre el que saldría de la dirección.
+  const { coords, aviso } = await coordinatesForEdit(parsed.data.direccion, "lat" in parsed.data);
   const { data, error } = await supabase
     .from("visitas")
     .update({
       ...parsed.data,
-      ...(typeof parsed.data.direccion === "string" ? await coordinatesFor(parsed.data.direccion) : {}),
+      ...coords,
       updated_at: new Date().toISOString()
     })
     .eq("id", id)
@@ -167,7 +169,7 @@ export async function PATCH(request: Request) {
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la visita." }, { status: 404, headers: noStore });
   await syncBlock(supabase, data as Visita);
-  return NextResponse.json({ visita: data }, { headers: noStore });
+  return NextResponse.json({ visita: data, aviso }, { headers: noStore });
 }
 
 export async function DELETE(request: Request) {
