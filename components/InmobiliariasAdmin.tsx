@@ -15,6 +15,7 @@ import {
 } from "@/lib/inmobiliarias";
 import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
 import { tecnicoEstilo, type Visita } from "@/lib/visitas";
+import { enlaceGoogleMaps, planificarRutas, type Ruta } from "@/lib/rutas";
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
@@ -131,6 +132,10 @@ export default function InmobiliariasAdmin() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMessage, setBulkMessage] = useState("");
   const anchorRef = useRef<number | null>(null);
+  const [rutasOpen, setRutasOpen] = useState(false);
+  const [rutaDistrito, setRutaDistrito] = useState("");
+  const [rutaActiva, setRutaActiva] = useState<string | null>(null);
+  const rutaLayerRef = useRef<LayerGroup | null>(null);
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -564,6 +569,37 @@ export default function InmobiliariasAdmin() {
     };
   }, [place, radius, mapReady]);
 
+  // Rutas de reparto a pie: ~1 hora por distrito, solo con agencias aún sin visitar.
+  const rutas = useMemo(() => (rutasOpen ? planificarRutas(items, rutaDistrito) : []), [rutasOpen, items, rutaDistrito]);
+  const rutaKey = (ruta: Ruta) => `${ruta.distrito}#${ruta.numero}`;
+  const rutaSeleccionada = rutas.find((ruta) => rutaKey(ruta) === rutaActiva) ?? null;
+
+  // Dibuja la ruta elegida: línea con las paradas numeradas en orden.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    let cancelled = false;
+    void import("leaflet").then((L) => {
+      if (cancelled) return;
+      rutaLayerRef.current?.remove();
+      rutaLayerRef.current = null;
+      if (!rutaSeleccionada) return;
+      const puntos = rutaSeleccionada.paradas.map((p) => [p.lat, p.lon] as [number, number]);
+      const capas: (import("leaflet").Layer)[] = [L.polyline(puntos, { color: "#f59e0b", weight: 4, opacity: 0.9, dashArray: "6 6" })];
+      rutaSeleccionada.paradas.forEach((p, index) => {
+        capas.push(
+          L.circleMarker([p.lat, p.lon], { radius: 10, color: "#ffffff", weight: 2, fillColor: "#f59e0b", fillOpacity: 1 })
+            .bindTooltip(`${index + 1}. ${p.nombre}`, { permanent: true, direction: "top", offset: [0, -8] })
+        );
+      });
+      rutaLayerRef.current = L.layerGroup(capas).addTo(map);
+      map.fitBounds(puntos, { padding: [40, 40], maxZoom: 17 });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rutaSeleccionada, mapReady]);
+
   // Encuadra todas las mediciones y visitas visibles, estén donde estén (también fuera de Madrid).
   function fitMediciones() {
     const map = mapRef.current;
@@ -620,8 +656,8 @@ export default function InmobiliariasAdmin() {
     focusItem(item);
   }
 
-  async function applyBulk(change: { visitada: boolean } | { folletoEmail: boolean }) {
-    const ids = selectedList.map((item) => item.id);
+  async function applyBulk(change: { visitada: boolean } | { folletoEmail: boolean }, only?: string[]) {
+    const ids = only ?? selectedList.map((item) => item.id);
     if (ids.length === 0) return;
     const what =
       "visitada" in change
@@ -730,6 +766,14 @@ export default function InmobiliariasAdmin() {
                   Seleccionar varias
                 </button>
               ) : null}
+              <button
+                aria-pressed={rutasOpen}
+                className={`rounded border px-3 py-1.5 ${rutasOpen ? "border-amber-400 bg-amber-400/10 text-white" : "border-datum-line text-slate-300 hover:border-amber-400"}`}
+                onClick={() => { setRutasOpen((on) => !on); setRutaActiva(null); }}
+                type="button"
+              >
+                Rutas de reparto
+              </button>
             </div>
             {medCounts.unplaced > 0 ? <p className="text-slate-400">{medCounts.unplaced} pendientes sin ubicar en el mapa (dirección sin escribir o no encontrada).</p> : null}
             {upcomingVis.length > placedVis.length ? <p className="text-slate-400">{upcomingVis.length - placedVis.length} visitas próximas sin ubicar en el mapa (sin dirección o no encontrada).</p> : null}
@@ -891,6 +935,61 @@ export default function InmobiliariasAdmin() {
                   Quitar «visitada»
                 </button>
               </div>
+              {bulkMessage ? <p className="text-slate-200" role="status">{bulkMessage}</p> : null}
+            </div>
+          ) : null}
+          {rutasOpen ? (
+            <div className="space-y-2 border-t border-datum-line bg-[#241a08] p-3 text-xs">
+              <p className="text-slate-200">
+                Rutas a pie de <strong className="text-white">1 hora</strong> (andar + 5 min por agencia), por distrito y solo con agencias por visitar.
+              </p>
+              <select
+                aria-label="Distrito de las rutas"
+                className="w-full rounded border border-datum-line bg-[#07111e] px-2 py-2 text-sm text-white"
+                onChange={(event) => { setRutaDistrito(event.target.value); setRutaActiva(null); }}
+                value={rutaDistrito}
+              >
+                <option value="">Todos los distritos</option>
+                {districts.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+              <ul className="max-h-60 space-y-1 overflow-y-auto">
+                {rutas.map((ruta) => {
+                  const activa = rutaKey(ruta) === rutaActiva;
+                  return (
+                    <li className={`rounded border ${activa ? "border-amber-400 bg-amber-400/10" : "border-datum-line"}`} key={rutaKey(ruta)}>
+                      <button className="block w-full px-2 py-1.5 text-left" onClick={() => setRutaActiva(activa ? null : rutaKey(ruta))} type="button">
+                        <span className="block font-semibold text-white">{ruta.distrito} · ruta {ruta.numero}</span>
+                        <span className="block text-slate-400">
+                          {ruta.paradas.length} {ruta.paradas.length === 1 ? "agencia" : "agencias"} · ~{ruta.minutos} min · {formatDistance(ruta.metros)} andando
+                        </span>
+                      </button>
+                      {activa ? (
+                        <div className="space-y-2 border-t border-datum-line px-2 py-2">
+                          <ol className="list-decimal space-y-0.5 pl-5 text-slate-200">
+                            {ruta.paradas.map((p) => (
+                              <li key={p.id}>{p.nombre}<span className="text-slate-400"> · {p.direccion ?? "sin dirección"}</span></li>
+                            ))}
+                          </ol>
+                          <div className="flex flex-wrap gap-2">
+                            <a className="rounded bg-amber-400 px-2 py-1.5 font-semibold text-datum-ink" href={enlaceGoogleMaps(ruta.paradas)} rel="noreferrer" target="_blank">
+                              Abrir en Google Maps
+                            </a>
+                            <button
+                              className="rounded bg-emerald-500 px-2 py-1.5 font-semibold text-white disabled:opacity-50"
+                              disabled={bulkBusy}
+                              onClick={() => void applyBulk({ visitada: true }, ruta.paradas.map((p) => p.id))}
+                              type="button"
+                            >
+                              Ruta hecha: marcar visitadas
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+                {rutas.length === 0 ? <li className="text-slate-400">No quedan agencias por visitar{rutaDistrito ? " en este distrito" : ""}.</li> : null}
+              </ul>
               {bulkMessage ? <p className="text-slate-200" role="status">{bulkMessage}</p> : null}
             </div>
           ) : null}
