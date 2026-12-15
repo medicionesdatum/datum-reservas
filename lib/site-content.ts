@@ -51,6 +51,13 @@ export const publicPages = [
       "Escaneado láser 3D y levantamientos de planos en Madrid: qué recibes, plazos, para quién es y cómo reservar."
   },
   {
+    path: "/planos-ite-licencia-madrid",
+    lastModified: "2026-12-15",
+    title: "Planos para ITE y licencia en Madrid",
+    description:
+      "Planos del estado actual de edificios, viviendas y locales en Madrid para tu técnico: qué recibes, plazos, alcance y cómo reservar."
+  },
+  {
     path: "/como-trabajamos",
     lastModified: "2026-11-25",
     title: "Cómo trabajamos",
