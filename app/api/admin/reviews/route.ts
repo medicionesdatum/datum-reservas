@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { validateGoogleReviewInput, validateGoogleReviewsSettings } from "@/lib/google-reviews";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -28,7 +28,7 @@ function tableError(error: { code?: string; message: string }) {
 }
 
 export async function GET(request: Request) {
-  if (!(await isAdminAuthorized(request))) return unauthorized();
+  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
   const supabase = getSupabaseAdmin();
   if (!supabase) return noDatabase();
 
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminAuthorized(request))) return unauthorized();
+  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
   const parsed = validateGoogleReviewInput(await request.json());
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const supabase = getSupabaseAdmin();
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAdminAuthorized(request))) return unauthorized();
+  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
   const body = await request.json();
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) {
     return NextResponse.json({ error: "Falta una reseña válida." }, { status: 400 });
@@ -137,7 +137,7 @@ export async function PATCH(request: Request) {
 
 /** Guarda los datos de la ficha de Google (enlaces, nota media y número de reseñas). */
 export async function PUT(request: Request) {
-  if (!(await isAdminAuthorized(request))) return unauthorized();
+  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
   const parsed = validateGoogleReviewsSettings(await request.json());
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const supabase = getSupabaseAdmin();
@@ -162,7 +162,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await isAdminAuthorized(request))) return unauthorized();
+  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
     return NextResponse.json({ error: "Falta una reseña válida." }, { status: 400 });

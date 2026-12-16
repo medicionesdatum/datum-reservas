@@ -1147,7 +1147,10 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
           <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda</Link>
           {role === "equipo" ? (
-            <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
+            <>
+              <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">Calendario y blog</Link>
+              <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
+            </>
           ) : (
             <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
           )}

@@ -95,16 +95,46 @@ const statusLabels: Record<string, string> = {
     reprogramado: "Reprogramado", pendiente: "Pendiente", pago_caducado: "Pago caducado"
 };
 
-const viewLabels: { id: AdminView; label: string; short: string }[] = [
-  { id: "resumen", label: "Resumen", short: "R" },
-  { id: "calendario", label: "Calendario", short: "C" },
-  { id: "reservas", label: "Reservas", short: "A" },
-  { id: "clientes", label: "Clientes", short: "P" },
-  { id: "descuentos", label: "Descuentos", short: "%" },
-  { id: "blog", label: "Blog", short: "B" },
-  { id: "resenas", label: "Reseñas", short: "G" },
-  { id: "equipo", label: "Equipo", short: "E" },
-  { id: "seguridad", label: "Cambiar clave", short: "K" }
+const viewTitles: Record<AdminView, string> = {
+  resumen: "Resumen", calendario: "Calendario", reservas: "Reservas", clientes: "Clientes",
+  descuentos: "Descuentos", blog: "Blog", resenas: "Reseñas", equipo: "Equipo", seguridad: "Cambiar clave"
+};
+
+type AdminRoleName = "admin" | "equipo";
+type NavItem = { label: string } & ({ view: AdminView } | { href: string });
+type NavGroup = { title: string; adminOnly?: boolean; items: NavItem[] };
+
+// Menú lateral agrupado. El equipo técnico (rol "equipo") solo ve el primer grupo.
+const navGroups: NavGroup[] = [
+  {
+    title: "Trabajo técnico",
+    items: [
+      { label: "Mapa", href: "/admin/inmobiliarias" },
+      { label: "Agenda de visitas", href: "/admin/agenda" },
+      { label: "Mediciones", href: "/admin/mediciones" },
+      { label: "Calendario", view: "calendario" },
+      { label: "Blog", view: "blog" },
+      { label: "Reseñas", view: "resenas" }
+    ]
+  },
+  {
+    title: "Administración",
+    adminOnly: true,
+    items: [
+      { label: "Resumen", view: "resumen" },
+      { label: "Reservas", view: "reservas" },
+      { label: "Clientes", view: "clientes" },
+      { label: "Descuentos", view: "descuentos" }
+    ]
+  },
+  {
+    title: "Ajustes",
+    adminOnly: true,
+    items: [
+      { label: "Equipo", view: "equipo" },
+      { label: "Cambiar clave", view: "seguridad" }
+    ]
+  }
 ];
 
 function formatStatus(status: string) {
@@ -127,22 +157,43 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [view, setView] = useState<AdminView>("resumen");
+  const [role, setRole] = useState<AdminRoleName>("admin");
   const [selectedId, setSelectedId] = useState("");
 
-  async function loadDashboard(viaSession = false) {
+  async function loadDashboard(viaSession = false, sessionRole: AdminRoleName = "admin") {
     setIsLoading(true);
     setMessage("");
     const headers: Record<string, string> = viaSession ? {} : { "x-admin-email": email, "x-admin-password": password };
+    let currentRole = sessionRole;
     if (!viaSession) {
-      // Un compañero con acceso limitado no ve el panel: entra directo al mapa de inmobiliarias.
       const login = await fetch("/api/admin/session", { method: "POST", headers }).catch(() => null);
       const info = login?.ok ? await login.json().catch(() => null) : null;
-      if (info?.role === "equipo") {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.href = "/admin/inmobiliarias";
+      if (info?.role === "equipo") currentRole = "equipo";
+    }
+    setRole(currentRole);
+
+    // El equipo técnico solo carga lo suyo: bloqueos del calendario y blog. Reservas, cobros y descuentos son del propietario.
+    if (currentRole === "equipo") {
+      const [blockResponse, blogResponse] = await Promise.all([
+        fetch("/api/admin/blocked-slots", { headers }),
+        fetch("/api/admin/blog", { headers })
+      ]);
+      const blockPayload = await blockResponse.json();
+      const blogPayload = await blogResponse.json();
+      setIsLoading(false);
+      if (!blockResponse.ok || !blogResponse.ok) {
+        setMessage(blockPayload.error ?? blogPayload.error ?? "No se pudo acceder al panel.");
         return;
       }
+      setReservations([]);
+      setDiscountCodes([]);
+      setBlockedSlots(blockPayload.blockedSlots ?? []);
+      setBlogPosts(blogPayload.blogPosts ?? []);
+      setView("calendario");
+      setIsLoaded(true);
+      return;
     }
+
     const [reservationResponse, blockResponse, discountResponse, blogResponse] = await Promise.all([
       fetch("/api/admin/reservations", { headers }),
       fetch("/api/admin/blocked-slots", { headers }),
@@ -181,13 +232,8 @@ export default function AdminDashboard() {
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (cancelled || !payload?.email) return;
-        if (payload.role === "equipo") {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.href = "/admin/inmobiliarias";
-          return;
-        }
         setEmail(payload.email);
-        return loadDashboard(true);
+        return loadDashboard(true, payload.role === "equipo" ? "equipo" : "admin");
       })
       .catch(() => undefined)
       .finally(() => {
@@ -206,6 +252,7 @@ export default function AdminDashboard() {
     setPassword("");
     setMessage("");
     setView("resumen");
+    setRole("admin");
   }
 
   async function updateReservation(update: Partial<ReservationRow>) {
@@ -328,23 +375,31 @@ export default function AdminDashboard() {
           </div>
           <div className="text-right lg:mt-8 lg:text-left">
             <Link className="block text-xs text-slate-400 hover:text-datum-cyan" href="/">Ver reservas públicas</Link>
-            <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/inmobiliarias">Mapa</Link>
-            <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda de visitas</Link>
-            <Link className="mt-2 block text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
             <button className="mt-2 text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-4 lg:block lg:space-y-1 lg:px-4">
-          {viewLabels.map((item) => (
-            <button
-              className={`flex min-w-max items-center gap-3 rounded px-4 py-3 text-sm transition lg:w-full ${view === item.id ? "bg-datum-cyan text-datum-ink" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
-              key={item.id}
-              onClick={() => setView(item.id)}
-              type="button"
-            >
-              <span className="flex size-6 items-center justify-center rounded border border-current/30 text-[10px] font-bold">{item.short}</span>
-              {item.label}
-            </button>
+          {navGroups.filter((group) => !group.adminOnly || role === "admin").map((group) => (
+            <div className="flex gap-1 lg:block lg:space-y-1" key={group.title}>
+              <p className="hidden px-4 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 lg:block">{group.title}</p>
+              {group.items.map((item) => {
+                const base = "flex min-w-max items-center rounded px-4 py-3 text-sm transition lg:w-full";
+                const idle = "text-slate-300 hover:bg-white/5 hover:text-white";
+                if ("href" in item) {
+                  return <Link className={`${base} ${idle}`} href={item.href} key={item.label}>{item.label}</Link>;
+                }
+                return (
+                  <button
+                    className={`${base} ${view === item.view ? "bg-datum-cyan text-datum-ink" : idle}`}
+                    key={item.label}
+                    onClick={() => setView(item.view)}
+                    type="button"
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
       </aside>
@@ -353,7 +408,7 @@ export default function AdminDashboard() {
         <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-datum-cyan">Administración</p>
-            <h1 className="mt-2 text-3xl font-semibold">{viewLabels.find((item) => item.id === view)?.label}</h1>
+            <h1 className="mt-2 text-3xl font-semibold">{viewTitles[view]}</h1>
           </div>
           <p className="text-sm capitalize text-slate-400">{new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</p>
         </header>
@@ -361,7 +416,7 @@ export default function AdminDashboard() {
         {message ? <div className="mb-6 flex items-center justify-between gap-3 rounded border border-datum-line bg-datum-panel px-4 py-3 text-sm text-slate-200"><span>{message}</span><button aria-label="Cerrar mensaje" className="text-slate-400 hover:text-white" onClick={() => setMessage("")} type="button">×</button></div> : null}
 
         {view === "resumen" ? <Overview reservations={reservations} blockedSlots={blockedSlots} onOpenCalendar={() => setView("calendario")} /> : null}
-        {view === "calendario" ? <AdminCalendar reservations={reservations} blockedSlots={blockedSlots} onAddBlock={addBlock} onRemoveBlock={removeBlock} /> : null}
+        {view === "calendario" ? <AdminCalendar blockedSlots={blockedSlots} onAddBlock={addBlock} onRemoveBlock={removeBlock} /> : null}
         {view === "reservas" ? <ReservationsView reservations={reservations} selectedId={selectedId} onSelect={setSelectedId} onUpdate={updateReservation} email={email} password={password} setMessage={setMessage} /> : null}
         {view === "clientes" ? <ClientsView reservations={reservations} onOpenReservation={(id) => { setSelectedId(id); setView("reservas"); }} /> : null}
         {view === "descuentos" ? <DiscountCodesView discountCodes={discountCodes} onCreate={createDiscountCode} onUpdate={updateDiscountCode} onDelete={deleteDiscountCode} /> : null}
@@ -579,11 +634,11 @@ function TeamView({ email, password, setMessage }: { email: string; password: st
         <p className="mt-2 text-sm text-slate-400">Entra desde la misma página de acceso del panel con su correo y esta clave.</p>
         <label className="mt-5 block">
           <span className="text-sm text-slate-300">Nombre</span>
-          <input className="mt-2 w-full rounded border border-datum-line bg-[#07111e] px-4 py-3 outline-none focus:border-datum-cyan" maxLength={80} onChange={(event) => setNewName(event.target.value)} value={newName} />
+          <input className="mt-2 w-full rounded border border-datum-line bg-white px-4 py-3 outline-none focus:border-datum-cyan" maxLength={80} onChange={(event) => setNewName(event.target.value)} value={newName} />
         </label>
         <label className="mt-4 block">
           <span className="text-sm text-slate-300">Correo</span>
-          <input autoComplete="off" className="mt-2 w-full rounded border border-datum-line bg-[#07111e] px-4 py-3 outline-none focus:border-datum-cyan" onChange={(event) => setNewEmail(event.target.value)} type="email" value={newEmail} />
+          <input autoComplete="off" className="mt-2 w-full rounded border border-datum-line bg-white px-4 py-3 outline-none focus:border-datum-cyan" onChange={(event) => setNewEmail(event.target.value)} type="email" value={newEmail} />
         </label>
         <label className="mt-4 block">
           <span className="text-sm text-slate-300">Clave (mínimo 12 caracteres)</span>
@@ -638,8 +693,34 @@ function Overview({ reservations, blockedSlots, onOpenCalendar }: { reservations
   );
 }
 
-function AdminCalendar({ reservations, blockedSlots, onAddBlock, onRemoveBlock }: { reservations: ReservationRow[]; blockedSlots: BlockedSlot[]; onAddBlock: (date: string, time: string, reason: string) => Promise<boolean>; onRemoveBlock: (id: string) => void }) {
+type CalendarReservation = Pick<ReservationRow, "id" | "customer_name" | "service_id" | "full_address" | "visit_date" | "visit_time" | "operational_status">;
+type CalendarVisita = { id: string; cliente: string; direccion: string | null; fecha: string; hora: string; hora_fin: string | null; tecnico: string | null };
+
+function AdminCalendar({ blockedSlots, onAddBlock, onRemoveBlock }: { blockedSlots: BlockedSlot[]; onAddBlock: (date: string, time: string, reason: string) => Promise<boolean>; onRemoveBlock: (id: string) => void }) {
+  const [reservations, setReservations] = useState<CalendarReservation[]>([]);
+  const [visitas, setVisitas] = useState<CalendarVisita[]>([]);
+  const [loadError, setLoadError] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayValue());
+
+  // Reservas web y visitas de la agenda: se vuelven a pedir al abrir el calendario y cuando cambian los bloqueos.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/calendario", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("No se pudo cargar el calendario."))))
+      .then((payload) => {
+        if (cancelled) return;
+        setReservations(payload.reservations ?? []);
+        setVisitas(payload.visitas ?? []);
+        setLoadError("");
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setLoadError(error.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [blockedSlots]);
+
   const [blockTime, setBlockTime] = useState("");
   const [blockReason, setBlockReason] = useState("");
   const [isBlocking, setIsBlocking] = useState(false);
@@ -647,6 +728,7 @@ function AdminCalendar({ reservations, blockedSlots, onAddBlock, onRemoveBlock }
   const [month, setMonth] = useState(() => new Date(initial.getFullYear(), initial.getMonth(), 1));
   const days = getCalendarDays(month);
   const dayReservations = reservations.filter((item) => item.visit_date === selectedDate && !["cancelado", "reprogramado", "pago_caducado"].includes(item.operational_status)).sort(sortByVisit);
+  const dayVisits = visitas.filter((item) => item.fecha === selectedDate).sort((a, b) => a.hora.localeCompare(b.hora));
   const dayBlocks = blockedSlots.filter((item) => item.visit_date === selectedDate).sort((a, b) => a.visit_time.localeCompare(b.visit_time));
   const monthLabel = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(month);
   const slots = getAllowedSlots(selectedDate);
@@ -687,10 +769,12 @@ function AdminCalendar({ reservations, blockedSlots, onAddBlock, onRemoveBlock }
             const current = day.getMonth() === month.getMonth();
             const appointments = reservations.filter((item) => item.visit_date === value && !["cancelado", "reprogramado", "pago_caducado"].includes(item.operational_status)).length;
             const blocks = blockedSlots.filter((item) => item.visit_date === value).length;
+            const agendaVisits = visitas.filter((item) => item.fecha === value).length;
             return (
               <button className={`min-h-24 bg-[#0b1929] p-2 text-left transition hover:bg-[#10243a] ${selectedDate === value ? "ring-2 ring-inset ring-datum-cyan" : ""} ${current ? "" : "opacity-35"}`} key={value} onClick={() => setSelectedDate(value)} type="button">
                 <span className={`flex size-7 items-center justify-center rounded text-sm ${value === todayValue() ? "bg-datum-cyan font-bold text-datum-ink" : "text-slate-300"}`}>{day.getDate()}</span>
                 {appointments ? <span className="mt-2 block rounded bg-cyan-400/15 px-2 py-1 text-xs text-cyan-200">{appointments} {appointments === 1 ? "cita" : "citas"}</span> : null}
+                {agendaVisits ? <span className="mt-1 block rounded bg-emerald-400/10 px-2 py-1 text-xs text-emerald-200">{agendaVisits} {agendaVisits === 1 ? "visita" : "visitas"}</span> : null}
                 {blocks ? <span className="mt-1 block rounded bg-rose-400/10 px-2 py-1 text-xs text-rose-200">{blocks} {blocks === 1 ? "bloqueo" : "bloqueos"}</span> : null}
               </button>
             );
@@ -703,6 +787,7 @@ function AdminCalendar({ reservations, blockedSlots, onAddBlock, onRemoveBlock }
         <h2 className="mt-2 text-xl font-semibold capitalize">{formatLongDate(selectedDate)}</h2>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-400">
           <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-datum-cyan" />Reserva</span>
+          <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-emerald-300" />Visita de la agenda</span>
           <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-rose-300" />Bloqueo</span>
           <span className="flex items-center gap-2"><i className="size-2 rounded-full border border-slate-500" />Libre</span>
         </div>
@@ -752,6 +837,25 @@ function AdminCalendar({ reservations, blockedSlots, onAddBlock, onRemoveBlock }
             })}
           </div>
         ) : <p className="mt-6 rounded border border-datum-line py-8 text-center text-sm text-slate-500">Este día no tiene horario de atención.</p>}
+
+        {loadError ? <p className="mt-4 text-sm text-red-200" role="alert">{loadError}</p> : null}
+
+        <div className="mt-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300">Visitas de la agenda</p>
+          {dayVisits.length ? (
+            <ul className="mt-3 overflow-hidden rounded border border-datum-line">
+              {dayVisits.map((visit) => (
+                <li className="grid grid-cols-[88px_1fr] border-b border-datum-line bg-emerald-400/5 last:border-b-0" key={visit.id}>
+                  <time className="border-r border-datum-line px-3 py-3 text-sm font-semibold text-emerald-200">{visit.hora}{visit.hora_fin ? `–${visit.hora_fin}` : ""}</time>
+                  <div className="px-4 py-3">
+                    <p className="font-semibold text-white">{visit.cliente}</p>
+                    <p className="mt-1 text-xs text-slate-400">{[visit.direccion, visit.tecnico].filter(Boolean).join(" · ")}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-3 text-sm text-slate-500">Ninguna visita programada este día.</p>}
+        </div>
       </aside>
 
       {blockTime ? (
@@ -1182,7 +1286,7 @@ function Info({ label, value }: { label: string; value: string }) { return <div 
 function DataLine({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-4 border-b border-datum-line pb-3"><dt className="text-slate-400">{label}</dt><dd className="font-semibold">{value}</dd></div>; }
 function Empty({ text }: { text: string }) { return <p className="py-8 text-center text-sm text-slate-500">{text}</p>; }
 function AppointmentRow({ reservation, compact = false }: { reservation: ReservationRow; compact?: boolean }) { return <div className={`${compact ? "rounded border border-datum-line bg-white/[0.03] p-3" : "py-4"}`}><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{reservation.visit_time} · {reservation.customer_name}</p><p className="mt-1 text-sm text-slate-400">{services[reservation.service_id]?.shortName} · {reservation.full_address}</p></div>{!compact ? <span className="text-xs text-slate-500">{formatShortDate(reservation.visit_date)}</span> : null}</div></div>; }
-function sortByVisit(a: ReservationRow, b: ReservationRow) { return `${a.visit_date} ${a.visit_time}`.localeCompare(`${b.visit_date} ${b.visit_time}`); }
+function sortByVisit(a: { visit_date: string; visit_time: string }, b: { visit_date: string; visit_time: string }) { return `${a.visit_date} ${a.visit_time}`.localeCompare(`${b.visit_date} ${b.visit_time}`); }
 function formatLongDate(value: string) { return new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${value}T12:00:00`)); }
 function formatShortDate(value: string) { return new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${value}T12:00:00`)); }
 function toDateValue(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }

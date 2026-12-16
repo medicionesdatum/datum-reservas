@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isTeamOrAdminAuthorized } from "@/lib/admin-auth";
 import { validateBlogPostInput } from "@/lib/blog-shared";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function GET(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
@@ -125,7 +125,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await isAdminAuthorized(request))) {
+  if (!(await isTeamOrAdminAuthorized(request))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
