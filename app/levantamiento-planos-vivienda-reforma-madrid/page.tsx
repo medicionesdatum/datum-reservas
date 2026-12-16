@@ -9,7 +9,7 @@ import { landingPageJsonLd } from "@/lib/structured-data";
 const path = "/levantamiento-planos-vivienda-reforma-madrid";
 const title = "Planos de tu vivienda para reformar en Madrid | DATUM";
 const description =
-  "Levantamiento de planos de tu piso o casa en Madrid para reformar: escaneado láser 3D con precisión de ±10 mm y planos 2D listos para tu arquitecto. Reserva online.";
+  "Levantamiento de planos de tu piso o casa en Madrid para reformar: escaneado láser 3D (±10 mm) y planos 2D para tu arquitecto. Reserva online.";
 const h1 = "Planos del estado actual de tu vivienda para reformar, en Madrid";
 const dateModified = "2026-12-15";
 
