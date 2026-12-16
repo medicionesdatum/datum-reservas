@@ -76,6 +76,9 @@ export function SiteFooter() {
             <Link className="transition hover:text-datum-cyan" href="/planos-ite-licencia-madrid">
               Planos para ITE y licencia
             </Link>
+            <Link className="transition hover:text-datum-cyan" href="/levantamiento-planos-vivienda-reforma-madrid">
+              Planos para reformar tu vivienda
+            </Link>
             <Link className="transition hover:text-datum-cyan" href="/como-trabajamos">
               Cómo trabajamos
             </Link>

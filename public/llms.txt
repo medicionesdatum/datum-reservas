@@ -11,6 +11,7 @@ Contacto: https://medicionesdatum.es/contacto
 Sobre DATUM: https://medicionesdatum.es/sobre-datum
 Escaneado láser 3D en Madrid: https://medicionesdatum.es/escaneado-laser-madrid
 Planos para ITE y licencia en Madrid: https://medicionesdatum.es/planos-ite-licencia-madrid
+Planos de tu vivienda para reformar en Madrid: https://medicionesdatum.es/levantamiento-planos-vivienda-reforma-madrid
 Cómo trabajamos: https://medicionesdatum.es/como-trabajamos
 Privacidad: https://medicionesdatum.es/privacidad
 Términos: https://medicionesdatum.es/terminos
@@ -83,6 +84,7 @@ Leica BLK2GO provides an approximate indoor accuracy of ±10 mm, suitable for ex
 
 - [Escaneado láser 3D en Madrid](https://medicionesdatum.es/escaneado-laser-madrid): Servicios de escaneado láser 3D y levantamientos de planos en Madrid: qué se entrega, formatos, plazos, para quién es y cómo reservar.
 - [Planos para ITE y licencia en Madrid](https://medicionesdatum.es/planos-ite-licencia-madrid): Planos del estado actual de edificios, viviendas y locales en Madrid para el técnico que redacta la ITE o el proyecto de licencia: qué se entrega, plazos, alcance y cómo reservar. DATUM no firma documentación.
+- [Planos de tu vivienda para reformar en Madrid](https://medicionesdatum.es/levantamiento-planos-vivienda-reforma-madrid): Levantamiento de planos de un piso o casa en Madrid antes de reformar: escaneado láser 3D, planos 2D del estado actual, plazos, cómo elegir y cómo reservar.
 - [Cómo trabajamos](https://medicionesdatum.es/como-trabajamos): Proceso en cinco pasos, de la reserva online a la entrega digital: escaneado con Leica BLK2GO, procesado, planos 2D o modelo 3D, plazos y política de cambios.
 
 ## Booking Rules

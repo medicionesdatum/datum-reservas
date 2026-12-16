@@ -315,6 +315,10 @@ export default function ServicesPage() {
                 Planos para ITE y licencia en Madrid
               </Link>{" "}
               ·{" "}
+              <Link className="underline underline-offset-4 hover:text-datum-cyan" href="/levantamiento-planos-vivienda-reforma-madrid">
+                Planos de tu vivienda para reformar
+              </Link>{" "}
+              ·{" "}
               <Link className="underline underline-offset-4 hover:text-datum-cyan" href="/como-trabajamos">
                 Cómo trabajamos
               </Link>

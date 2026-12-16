@@ -58,6 +58,13 @@ export const publicPages = [
       "Planos del estado actual de edificios, viviendas y locales en Madrid para tu técnico: qué recibes, plazos, alcance y cómo reservar."
   },
   {
+    path: "/levantamiento-planos-vivienda-reforma-madrid",
+    lastModified: "2026-12-15",
+    title: "Planos de tu vivienda para reformar en Madrid",
+    description:
+      "Levantamiento de planos de tu piso o casa en Madrid para reformar: qué recibes, plazos, cómo elegir y cómo reservar."
+  },
+  {
     path: "/como-trabajamos",
     lastModified: "2026-11-25",
     title: "Cómo trabajamos",
