@@ -599,7 +599,7 @@ function TeamView({ email, password, setMessage }: { email: string; password: st
     <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
       <section className="rounded border border-datum-line bg-datum-panel p-6">
         <h2 className="text-xl font-semibold">Compañeros con acceso limitado</h2>
-        <p className="mt-2 text-sm text-slate-400">Pueden ver y editar el mapa de inmobiliarias y las visitas. No ven reservas, pagos, descuentos ni el blog.</p>
+        <p className="mt-2 text-sm text-slate-400">Pueden usar el mapa de inmobiliarias, la agenda de visitas, las mediciones, el calendario, el blog y las reseñas. No ven reservas, cobros ni descuentos, ni gestionan el equipo.</p>
         {tableMissing ? <p className="mt-4 rounded border border-amber-400/40 p-3 text-sm text-amber-200">Falta ejecutar la migración admin_equipo en Supabase.</p> : null}
         <ul className="mt-5 divide-y divide-datum-line">
           {loaded && members.length === 0 ? <li className="py-4 text-sm text-slate-400">Todavía no hay compañeros.</li> : null}
@@ -643,6 +643,11 @@ function TeamView({ email, password, setMessage }: { email: string; password: st
         <label className="mt-4 block">
           <span className="text-sm text-slate-300">Clave (mínimo 12 caracteres)</span>
           <PasswordInput autoComplete="new-password" onChange={setNewPassword} onEnter={create} value={newPassword} />
+          {newPassword.length > 0 && newPassword.length < 12 ? (
+            <span className="mt-2 block text-xs text-amber-200" role="status">
+              Faltan {12 - newPassword.length} {12 - newPassword.length === 1 ? "carácter" : "caracteres"} para llegar al mínimo de 12.
+            </span>
+          ) : null}
         </label>
         <button className="mt-5 w-full rounded bg-datum-cyan px-5 py-3 font-semibold text-datum-ink disabled:opacity-50" disabled={isSaving || !newEmail || newPassword.length < 12} onClick={create} type="button">{isSaving ? "Creando..." : "Crear acceso"}</button>
         {feedback ? <p className={`mt-4 text-sm ${feedback.ok ? "text-emerald-300" : "text-red-200"}`} role="status">{feedback.text}</p> : null}
