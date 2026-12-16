@@ -319,6 +319,10 @@ export default function ServicesPage() {
                 Planos de tu vivienda para reformar
               </Link>{" "}
               ·{" "}
+              <Link className="underline underline-offset-4 hover:text-datum-cyan" href="/planos-local-comercial-madrid">
+                Planos de tu local comercial
+              </Link>{" "}
+              ·{" "}
               <Link className="underline underline-offset-4 hover:text-datum-cyan" href="/como-trabajamos">
                 Cómo trabajamos
               </Link>

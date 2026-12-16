@@ -79,6 +79,9 @@ export function SiteFooter() {
             <Link className="transition hover:text-datum-cyan" href="/levantamiento-planos-vivienda-reforma-madrid">
               Planos para reformar tu vivienda
             </Link>
+            <Link className="transition hover:text-datum-cyan" href="/planos-local-comercial-madrid">
+              Planos de tu local comercial
+            </Link>
             <Link className="transition hover:text-datum-cyan" href="/como-trabajamos">
               Cómo trabajamos
             </Link>

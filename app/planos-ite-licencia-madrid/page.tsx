@@ -192,6 +192,14 @@ export default function PlanosIteLicenciaMadridPage() {
         sin volver al edificio.
       </p>
 
+      <p>
+        Relacionado:{" "}
+        <Link className={link} href="/planos-local-comercial-madrid">
+          planos de tu local comercial en Madrid
+        </Link>
+        .
+      </p>
+
       <H2>Cuándo no te hace falta (y cuándo preguntarnos antes)</H2>
       <ul className="list-disc space-y-2 pl-6 marker:text-datum-cyan">
         <li>Si solo necesitas una cota o dos, una medición manual puede bastar.</li>

@@ -65,6 +65,13 @@ export const publicPages = [
       "Levantamiento de planos de tu piso o casa en Madrid para reformar: qué recibes, plazos, cómo elegir y cómo reservar."
   },
   {
+    path: "/planos-local-comercial-madrid",
+    lastModified: "2026-12-16",
+    title: "Planos de tu local comercial en Madrid",
+    description:
+      "Planos del estado actual de tu local comercial en Madrid: qué recibes, plazos, cómo es la visita y cómo reservar."
+  },
+  {
     path: "/como-trabajamos",
     lastModified: "2026-11-25",
     title: "Cómo trabajamos",
