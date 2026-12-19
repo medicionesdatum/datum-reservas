@@ -251,10 +251,10 @@ export default function InmobiliariasAdmin() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
       setMediciones((current) => current.map((item) => (item.id === id ? (payload.medicion as Medicion) : item)));
-      // Si la medición viene de una visita de la agenda, la visita ha cambiado con ella.
+      // Si la medición viene de una visita de la agenda, la visita ha cambiado con ella (fecha, dirección, estado…).
       if (payload.visita) {
-        const cambiada = payload.visita as { id: string; estado: Visita["estado"] };
-        setVisitas((current) => current.map((item) => (item.id === cambiada.id ? { ...item, estado: cambiada.estado } : item)));
+        const cambiada = payload.visita as Visita;
+        setVisitas((current) => current.map((item) => (item.id === cambiada.id ? cambiada : item)));
       }
       if (payload.aviso) setToast(payload.aviso);
       return null;
@@ -274,10 +274,10 @@ export default function InmobiliariasAdmin() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
       setVisitas((current) => current.map((item) => (item.id === id ? (payload.visita as Visita) : item)));
-      // Su medición sigue a la visita (realizada = medida, faltan planos).
+      // Su medición sigue a la visita: estado, fecha, dirección, cliente, responsables y notas.
       if (payload.medicion) {
-        const cambiada = payload.medicion as { id: string; estado: Medicion["estado"] };
-        setMediciones((current) => current.map((item) => (item.id === cambiada.id ? { ...item, estado: cambiada.estado } : item)));
+        const cambiada = payload.medicion as Partial<Medicion> & { id: string };
+        setMediciones((current) => current.map((item) => (item.id === cambiada.id ? { ...item, ...cambiada } : item)));
       }
       if (payload.aviso) setToast(payload.aviso);
       return null;
@@ -290,9 +290,21 @@ export default function InmobiliariasAdmin() {
     () => mediciones.filter((m) => m.lat !== null && m.lon !== null && m.estado !== "cancelado"),
     [mediciones]
   );
+  // El buscador también filtra las mediciones y visitas: por cliente, dirección, número de medición o quién la lleva.
+  const textoBusqueda = query.trim().toLowerCase();
+  const coincide = useCallback(
+    (...valores: (string | null | undefined)[]) =>
+      !textoBusqueda || valores.some((valor) => Boolean(valor) && String(valor).toLowerCase().includes(textoBusqueda)),
+    [textoBusqueda]
+  );
   const visibleMed = useMemo(
-    () => placedMed.filter((m) => (isMedida(m.estado) ? showMedDone : showMedPending)),
-    [placedMed, showMedPending, showMedDone]
+    () =>
+      placedMed.filter(
+        (m) =>
+          (isMedida(m.estado) ? showMedDone : showMedPending) &&
+          coincide(m.cliente, m.direccion, formatNumero(m), m.responsables.join(" "))
+      ),
+    [placedMed, showMedPending, showMedDone, coincide]
   );
   const medCounts = useMemo(
     () => ({
@@ -308,7 +320,12 @@ export default function InmobiliariasAdmin() {
     [visitas, today]
   );
   const placedVis = useMemo(() => upcomingVis.filter((v) => v.lat !== null && v.lon !== null), [upcomingVis]);
-  const visibleVis = useMemo(() => (showVisitas ? placedVis : []), [showVisitas, placedVis]);
+  const visibleVis = useMemo(
+    () => (showVisitas ? placedVis.filter((v) => coincide(v.cliente, v.direccion, v.tecnico)) : []),
+    [showVisitas, placedVis, coincide]
+  );
+  // Con las agencias ocultas se listan visitas y mediciones; al buscar, también aparecen junto a las agencias.
+  const listarCapas = !showAgencias || Boolean(textoBusqueda);
   const listedItems = useMemo(() => (showAgencias ? filtered : []), [showAgencias, filtered]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
@@ -844,7 +861,7 @@ export default function InmobiliariasAdmin() {
               aria-label="Buscar agencia"
               className="w-full rounded border border-datum-line bg-[#07111e] px-3 py-2 text-sm text-white"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por nombre, calle o código postal"
+              placeholder="Buscar agencia, cliente, calle o código postal"
               value={query}
             />
             <div className="flex gap-2">
@@ -1005,7 +1022,7 @@ export default function InmobiliariasAdmin() {
             </div>
           ) : null}
           <ul className="max-h-80 min-h-0 overflow-y-auto border-t lg:max-h-none lg:flex-1 border-datum-line">
-            {!showAgencias
+            {listarCapas
               ? visibleVis.map((v) => (
                   <li key={v.id}>
                     <button
@@ -1025,7 +1042,7 @@ export default function InmobiliariasAdmin() {
                   </li>
                 ))
               : null}
-            {!showAgencias
+            {listarCapas
               ? visibleMed.map((m) => (
                   <li key={m.id}>
                     <button

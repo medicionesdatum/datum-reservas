@@ -1,8 +1,9 @@
 import { getAllowedSlots } from "@/lib/availability";
 import { coordinatesFor } from "@/lib/geocode";
 import type { EstadoMedicion } from "@/lib/mediciones";
+import { cambiosParaMedicion, cambiosParaVisita } from "@/lib/visita-medicion-campos";
 import type { getSupabaseAdmin } from "@/lib/supabase";
-import type { EstadoVisita, Visita } from "@/lib/visitas";
+import { visitasSolapan, type Visita } from "@/lib/visitas";
 
 type Supabase = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -73,29 +74,6 @@ export async function crearMedicionDeVisita(supabase: Supabase, visita: VisitaSy
 }
 
 /**
- * Estado que debe tener la medición cuando cambia el estado de su visita, o null si no hay que tocarla.
- * Programada = pendiente de medir; realizada = medida, faltan los planos; cancelada = cancelada.
- * Una medición que ya avanzó más (planos hechos) no retrocede por un cambio en la visita.
- */
-export function estadoMedicionParaVisita(visita: EstadoVisita, medicion: EstadoMedicion): EstadoMedicion | null {
-  if (visita === "realizada") {
-    return medicion === "pendiente_medicion_planos" || medicion === "cancelado" ? "pendiente_planos" : null;
-  }
-  if (visita === "cancelada") {
-    return medicion === "pendiente_medicion_planos" ? "cancelado" : null;
-  }
-  // programada: se reabre una visita cancelada o marcada como realizada por error.
-  return medicion === "pendiente_planos" || medicion === "cancelado" ? "pendiente_medicion_planos" : null;
-}
-
-/** Estado de la visita que corresponde a un estado de la medición. */
-export function estadoVisitaParaMedicion(medicion: EstadoMedicion): EstadoVisita {
-  if (medicion === "pendiente_medicion_planos") return "programada";
-  if (medicion === "cancelado") return "cancelada";
-  return "realizada";
-}
-
-/**
  * Mantiene el bloqueo del horario de reserva web: una visita programada que cae en un horario de reserva
  * lo bloquea; si cambia, se cancela, se realiza o se borra, el bloqueo se quita.
  */
@@ -112,61 +90,106 @@ export async function syncBlock(supabase: Supabase, visita: Pick<Visita, "id" | 
   });
 }
 
-export type EstadoCambiado = { id: string; estado: string };
+const INACTIVE_RESERVATION = "(cancelado,reprogramado,pago_caducado)";
+
+/** La máquina es una sola: dos mediciones no pueden coincidir, ni visitas apuntadas ni reservas web. */
+export async function findConflict(
+  supabase: Supabase,
+  candidate: { id?: string; fecha: string; hora: string; hora_fin?: string | null; estado: string }
+): Promise<string | null> {
+  if (candidate.estado !== "programada") return null;
+
+  const { data: visitas } = await supabase
+    .from("visitas")
+    .select("id,cliente,hora,hora_fin,tecnico")
+    .eq("fecha", candidate.fecha)
+    .eq("estado", "programada");
+  const clash = (visitas ?? []).find((item) => item.id !== candidate.id && visitasSolapan(candidate, item));
+  if (clash) {
+    const span = clash.hora_fin ? `${clash.hora}–${clash.hora_fin}` : `desde las ${clash.hora}`;
+    return `La máquina ya está ocupada: ${clash.tecnico ? `${clash.tecnico} tiene` : "hay"} una visita de ${clash.cliente} ${span}.`;
+  }
+
+  const { data: reservas } = await supabase
+    .from("reservations")
+    .select("visit_time")
+    .eq("visit_date", candidate.fecha)
+    .not("operational_status", "in", INACTIVE_RESERVATION);
+  const web = (reservas ?? []).find((item) => visitasSolapan(candidate, { hora: item.visit_time }));
+  if (web) return `La máquina ya está ocupada por una reserva web a las ${web.visit_time}.`;
+  return null;
+}
 
 /**
- * Si la visita cambia, su medición la sigue. Mientras la medición esté pendiente de medir se mantienen iguales
- * cliente, dirección, fecha, técnico y punto del mapa; al marcar la visita como realizada solo cambia el estado
- * (no se pisa lo que se haya editado en la tabla). Devuelve el estado nuevo de la medición si cambió.
+ * Si se edita una visita, su medición la sigue: cliente, dirección, fecha, técnico, notas, punto del mapa y estado.
+ * `cambios` son los campos que se acaban de guardar en la visita. Devuelve lo que cambió en la medición
+ * (con su id) para que la pantalla lo refleje, o null si no hay medición o no hacía falta tocarla.
  */
 export async function actualizarMedicionDeVisita(
   supabase: Supabase,
-  visita: VisitaSync & Pick<Visita, "estado">
-): Promise<EstadoCambiado | null> {
+  visita: Pick<Visita, "id" | "lat" | "lon">,
+  cambios: Record<string, unknown>
+): Promise<Record<string, unknown> | null> {
   try {
-    const { data: medicion } = await supabase.from("mediciones").select("id,estado").eq("visita_id", visita.id).maybeSingle();
-    if (!medicion) return null;
-    const actual = medicion.estado as EstadoMedicion;
-    const estado = estadoMedicionParaVisita(visita.estado, actual);
-    const sigueSinMedir = actual === "pendiente_medicion_planos" || (actual === "cancelado" && visita.estado === "programada");
-    const campos = sigueSinMedir && visita.estado !== "realizada" ? camposDeVisita(visita) : {};
-    if (!estado && Object.keys(campos).length === 0) return null;
-    await supabase
+    const { data: medicion } = await supabase
       .from("mediciones")
-      .update({ ...campos, ...(estado ? { estado } : {}), updated_at: new Date().toISOString() })
+      .select("id,estado,responsables,responsable_o")
+      .eq("visita_id", visita.id)
+      .maybeSingle();
+    if (!medicion) return null;
+    const campos = cambiosParaMedicion(cambios, visita, {
+      estado: medicion.estado as EstadoMedicion,
+      responsables: (medicion.responsables as string[] | null) ?? [],
+      responsable_o: Boolean(medicion.responsable_o)
+    });
+    if (Object.keys(campos).length === 0) return null;
+    const { error } = await supabase
+      .from("mediciones")
+      .update({ ...campos, updated_at: new Date().toISOString() })
       .eq("id", medicion.id);
-    return { id: medicion.id as string, estado: estado ?? actual };
+    if (error) return null;
+    return { id: medicion.id as string, ...campos };
   } catch {
     // No bloquea el cambio de la visita.
     return null;
   }
 }
 
+const COLUMNAS_VISITA = "id,cliente,telefono,direccion,fecha,hora,hora_fin,tecnico,notas,estado,creado_por,lat,lon";
+
 /**
- * Si la medición cambia de estado, su visita de la agenda la sigue (y su bloqueo del horario web).
- * Devuelve la visita con su estado nuevo, o null si la medición no viene de una visita o ya coincidía.
+ * Si se edita una medición que viene de una visita de la agenda, la visita la sigue: los mismos campos,
+ * más el bloqueo del horario web. `cambios` son los campos que se acaban de guardar en la medición y
+ * `medicion` su fila ya actualizada. Devuelve la visita completa y, si la nueva fecha choca con otra visita
+ * o con una reserva web, un aviso (el cambio se hace igualmente: manda lo que se acaba de corregir).
  */
 export async function actualizarVisitaDeMedicion(
   supabase: Supabase,
-  medicionId: string,
-  estado: EstadoMedicion
-): Promise<EstadoCambiado | null> {
+  medicion: { id: string; lat: number | null; lon: number | null; responsables: string[] },
+  cambios: Record<string, unknown>
+): Promise<{ visita: Visita | null; aviso: string | null }> {
+  const vacio = { visita: null, aviso: null };
   try {
-    const { data: medicion } = await supabase.from("mediciones").select("visita_id").eq("id", medicionId).maybeSingle();
-    if (!medicion?.visita_id) return null;
-    const nuevo = estadoVisitaParaMedicion(estado);
-    const { data: visita } = await supabase
+    const { data: enlace } = await supabase.from("mediciones").select("visita_id").eq("id", medicion.id).maybeSingle();
+    if (!enlace?.visita_id) return vacio;
+    const { data: actual } = await supabase.from("visitas").select(COLUMNAS_VISITA).eq("id", enlace.visita_id).maybeSingle();
+    if (!actual) return vacio;
+
+    const campos = cambiosParaVisita(cambios, medicion, { tecnico: (actual as Visita).tecnico });
+    if (Object.keys(campos).length === 0) return vacio;
+    const { data: visita, error } = await supabase
       .from("visitas")
-      .update({ estado: nuevo, updated_at: new Date().toISOString() })
-      .eq("id", medicion.visita_id)
-      .neq("estado", nuevo)
-      .select("id,cliente,tecnico,fecha,hora,estado")
+      .update({ ...campos, updated_at: new Date().toISOString() })
+      .eq("id", enlace.visita_id)
+      .select(COLUMNAS_VISITA)
       .maybeSingle();
-    if (!visita) return null;
-    await syncBlock(supabase, visita as Pick<Visita, "id" | "cliente" | "tecnico" | "fecha" | "hora" | "estado">);
-    return { id: visita.id as string, estado: nuevo };
+    if (error || !visita) return vacio;
+
+    await syncBlock(supabase, visita as Visita);
+    const aviso = "fecha" in campos || "estado" in campos ? await findConflict(supabase, visita as Visita) : null;
+    return { visita: visita as Visita, aviso };
   } catch {
-    return null;
+    return vacio;
   }
 }
 

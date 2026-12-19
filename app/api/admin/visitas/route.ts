@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, type AdminAccess } from "@/lib/admin-auth";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
-import { actualizarMedicionDeVisita, borrarMedicionDeVisita, crearMedicionDeVisita, syncBlock } from "@/lib/mediciones-sync";
+import { actualizarMedicionDeVisita, borrarMedicionDeVisita, crearMedicionDeVisita, findConflict, syncBlock } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { parseVisitaInput, visitasSolapan, type Visita } from "@/lib/visitas";
+import { parseVisitaInput, type Visita } from "@/lib/visitas";
 
 // Datos de clientes: nunca en caché y solo con sesión (propietario o compañero).
 const noStore = { "Cache-Control": "no-store" };
 const columns = "id,cliente,telefono,direccion,fecha,hora,hora_fin,tecnico,notas,estado,creado_por,lat,lon";
 const ID = /^[0-9a-f-]{36}$/i;
 const INACTIVE_RESERVATION = "(cancelado,reprogramado,pago_caducado)";
-
-type Supabase = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
 function unauthorized() {
   return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
@@ -23,34 +21,6 @@ function notConfigured() {
 
 function failure(message: string) {
   return NextResponse.json({ error: message }, { status: 500, headers: noStore });
-}
-
-/** La máquina es una sola: dos mediciones no pueden coincidir, ni visitas apuntadas ni reservas web. */
-async function findConflict(
-  supabase: Supabase,
-  candidate: { id?: string; fecha: string; hora: string; hora_fin?: string | null; estado: string }
-): Promise<string | null> {
-  if (candidate.estado !== "programada") return null;
-
-  const { data: visitas } = await supabase
-    .from("visitas")
-    .select("id,cliente,hora,hora_fin,tecnico")
-    .eq("fecha", candidate.fecha)
-    .eq("estado", "programada");
-  const clash = (visitas ?? []).find((item) => item.id !== candidate.id && visitasSolapan(candidate, item));
-  if (clash) {
-    const span = clash.hora_fin ? `${clash.hora}–${clash.hora_fin}` : `desde las ${clash.hora}`;
-    return `La máquina ya está ocupada: ${clash.tecnico ? `${clash.tecnico} tiene` : "hay"} una visita de ${clash.cliente} ${span}.`;
-  }
-
-  const { data: reservas } = await supabase
-    .from("reservations")
-    .select("visit_time")
-    .eq("visit_date", candidate.fecha)
-    .not("operational_status", "in", INACTIVE_RESERVATION);
-  const web = (reservas ?? []).find((item) => visitasSolapan(candidate, { hora: item.visit_time }));
-  if (web) return `La máquina ya está ocupada por una reserva web a las ${web.visit_time}.`;
-  return null;
 }
 
 /** El propietario gestiona todas las visitas; un compañero, solo las que apuntó él. */
@@ -154,7 +124,7 @@ export async function PATCH(request: Request) {
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la visita." }, { status: 404, headers: noStore });
   await syncBlock(supabase, data as Visita);
-  const medicion = await actualizarMedicionDeVisita(supabase, data as Visita);
+  const medicion = await actualizarMedicionDeVisita(supabase, data as Visita, { ...parsed.data, ...coords });
   return NextResponse.json({ visita: data, aviso, medicion }, { headers: noStore });
 }
 

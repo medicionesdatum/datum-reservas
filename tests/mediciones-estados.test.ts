@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isMedida } from "@/lib/mediciones";
-import { estadoMedicionParaVisita, estadoVisitaParaMedicion } from "@/lib/mediciones-sync";
+import { estadoMedicionParaVisita, estadoVisitaParaMedicion } from "@/lib/visita-medicion-campos";
 
 describe("estado de la medición según su visita", () => {
   it("visita realizada: la medición pasa a pendiente de planos", () => {

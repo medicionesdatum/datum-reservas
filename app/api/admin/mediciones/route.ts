@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, getAdminIdentity } from "@/lib/admin-auth";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
-import { parseMedicionInput, type EstadoMedicion } from "@/lib/mediciones";
+import { parseMedicionInput } from "@/lib/mediciones";
 import { actualizarVisitaDeMedicion, sincronizarReservas } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -97,9 +97,16 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la medición." }, { status: 404, headers: noStore });
-  // Si cambia el estado, la visita de la agenda de la que viene la sigue.
-  const visita = parsed.data.estado ? await actualizarVisitaDeMedicion(supabase, id, parsed.data.estado as EstadoMedicion) : null;
-  return NextResponse.json({ medicion: maskImporte(data, access.role), aviso, visita }, { headers: noStore });
+  // La visita de la agenda de la que viene la medición la sigue: estado, fecha, dirección, cliente, técnico y notas.
+  const enlazada = await actualizarVisitaDeMedicion(
+    supabase,
+    { id, lat: data.lat as number | null, lon: data.lon as number | null, responsables: (data.responsables as string[] | null) ?? [] },
+    { ...parsed.data, ...coords }
+  );
+  return NextResponse.json(
+    { medicion: maskImporte(data, access.role), aviso: aviso ?? enlazada.aviso, visita: enlazada.visita },
+    { headers: noStore }
+  );
 }
 
 /** Borrar es solo del propietario; lo normal es marcarla como cancelada. */
