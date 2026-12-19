@@ -13,6 +13,7 @@ import {
   type Medicion
 } from "@/lib/mediciones";
 import MedicionesStats from "@/components/MedicionesStats";
+import { AdminPageLayout } from "@/components/AdminPageLayout";
 
 type Status = "loading" | "ready" | "unauthorized" | "error";
 type Patch = Record<string, unknown>;
@@ -41,6 +42,8 @@ export default function MedicionesAdmin() {
   const [query, setQuery] = useState("");
   const [today] = useState(todayLocal);
   const [view, setView] = useState<"tabla" | "estadisticas">("tabla");
+  // El importe solo lo ve el propietario; el equipo técnico no lo recibe del servidor.
+  const [showImporte, setShowImporte] = useState(false);
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -57,6 +60,7 @@ export default function MedicionesAdmin() {
         return;
       }
       setItems(payload.mediciones ?? []);
+      setShowImporte(payload.rol === "admin");
       setStatus("ready");
     } catch {
       setMessage("No se pudo conectar. Inténtalo de nuevo.");
@@ -190,17 +194,17 @@ export default function MedicionesAdmin() {
         <datalist id="clientes-mediciones">
           {clientes.map((name) => <option key={name} value={name} />)}
         </datalist>
-        <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[1350px]">
+        <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[1200px]">
           <thead className="sticky top-0 z-10 hidden bg-[#091827] text-xs uppercase tracking-wide text-slate-400 md:table-header-group">
             <tr>
-              <th className="w-20 px-3 py-2">Nº</th>
-              <th className="min-w-72 px-3 py-2">Dirección</th>
-              <th className="min-w-56 px-3 py-2">Cliente</th>
-              <th className="w-44 px-3 py-2">Fecha medición</th>
-              <th className="w-44 px-3 py-2">Fecha entrega</th>
-              <th className="w-56 px-3 py-2">Estado</th>
-              <th className="min-w-64 px-3 py-2">Responsable</th>
-              <th className="min-w-56 px-3 py-2">Notas</th>
+              <th className="min-w-12 px-2 py-2">Nº</th>
+              <th className="min-w-40 px-3 py-2">Dirección</th>
+              <th className="min-w-40 px-3 py-2">Cliente</th>
+              <th className="min-w-36 px-3 py-2">Fecha medición</th>
+              <th className="min-w-36 px-3 py-2">Fecha entrega</th>
+              <th className="min-w-56 px-3 py-2">Estado</th>
+              <th className="min-w-44 px-3 py-2">Responsable</th>
+              <th className="min-w-36 px-3 py-2">Notas</th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group">
@@ -208,7 +212,7 @@ export default function MedicionesAdmin() {
               <tr className="block md:table-row"><td className="block px-3 py-8 text-center text-slate-400 md:table-cell" colSpan={8}>No hay mediciones con este filtro.</td></tr>
             ) : null}
             {visible.map((item) => (
-              <Row item={item} key={item.id} onSave={(patch) => save(item.id, patch)} today={today} />
+              <Row item={item} key={item.id} onSave={(patch) => save(item.id, patch)} showImporte={showImporte} today={today} />
             ))}
           </tbody>
         </table>
@@ -217,7 +221,7 @@ export default function MedicionesAdmin() {
   );
 }
 
-function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) => void; today: string }) {
+function Row({ item, onSave, showImporte, today }: { item: Medicion; onSave: (patch: Patch) => void; showImporte: boolean; today: string }) {
   const overdue = isOverdue(item, today);
   const [showPartial, setShowPartial] = useState(false);
   const cancelled = item.estado === "cancelado";
@@ -237,7 +241,7 @@ function Row({ item, onSave, today }: { item: Medicion; onSave: (patch: Patch) =
       <td className="block px-1 py-1 md:table-cell">
         <Lbl>Cliente</Lbl>
         <TextCell list="clientes-mediciones" maxLength={120} onCommit={(value) => onSave({ cliente: value })} placeholder="Cliente (p. ej. DIEMAR)" value={item.cliente ?? ""} />
-        <TextCell inputMode="decimal" maxLength={12} onCommit={(value) => onSave({ importe: value })} placeholder="Importe € sin IVA" value={item.importe === null ? "" : String(item.importe)} />
+        {showImporte ? <TextCell inputMode="decimal" maxLength={12} onCommit={(value) => onSave({ importe: value })} placeholder="Importe € sin IVA" value={item.importe === null ? "" : String(item.importe)} /> : null}
       </td>
       <td className="block px-1 py-1 md:table-cell">
         <Lbl>Fecha medición</Lbl>
@@ -346,39 +350,5 @@ function Tabs({ view, onChange }: { view: "tabla" | "estadisticas"; onChange: (v
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const [role, setRole] = useState<string | null>(null);
-  useEffect(() => {
-    // Un compañero con acceso limitado no tiene panel al que volver: solo puede cerrar sesión.
-    fetch("/api/admin/session", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => setRole(payload?.role ?? null))
-      .catch(() => undefined);
-  }, []);
-
-  async function logout() {
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => undefined);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = "/admin";
-  }
-
-  return (
-    <div className="flex h-dvh flex-col bg-[#07111e] text-white">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-datum-line bg-[#091827] px-4 py-3">
-        <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Mediciones</span></p>
-        <nav className="flex items-center gap-4 text-xs">
-          <Link className="text-slate-400 hover:text-datum-cyan" href="/admin/inmobiliarias">Mapa</Link>
-          <Link className="text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda</Link>
-          {role === "equipo" ? (
-            <>
-              <Link className="text-slate-400 hover:text-datum-cyan" href="/admin">Calendario y blog</Link>
-              <button className="text-slate-300 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
-            </>
-          ) : (
-            <Link className="text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
-          )}
-        </nav>
-      </header>
-      {children}
-    </div>
-  );
+  return <AdminPageLayout activeKey="/admin/mediciones">{children}</AdminPageLayout>;
 }

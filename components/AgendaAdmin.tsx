@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import PushAvisos from "@/components/PushAvisos";
 import { services } from "@/lib/pricing";
 import { ESTADOS_VISITA, ESTADO_VISITA_LABELS, TECNICOS_VISITA, tecnicoEstilo, type EstadoVisita, type Visita } from "@/lib/visitas";
+import { AdminPageLayout } from "@/components/AdminPageLayout";
 
 type Status = "loading" | "ready" | "unauthorized" | "error";
 
@@ -169,7 +170,7 @@ export default function AgendaAdmin() {
   }
 
   return (
-    <Shell rol={rol}>
+    <Shell>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -339,28 +340,6 @@ function VisitaForm({
   );
 }
 
-function Shell({ children, rol = "admin" }: { children: React.ReactNode; rol?: "admin" | "equipo" }) {
-  async function logout() {
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => undefined);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = "/admin";
-  }
-
-  return (
-    <div className="flex h-dvh flex-col bg-[#07111e] text-white">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-datum-line bg-[#091827] px-4 py-3">
-        <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Agenda</span></p>
-        <nav className="flex items-center gap-4 text-xs">
-          <Link className="text-slate-300 hover:text-datum-cyan" href="/admin/inmobiliarias">Mapa</Link>
-          <Link className="text-slate-300 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
-          {rol === "equipo" ? (
-            <button className="text-slate-300 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
-          ) : (
-            <Link className="text-slate-300 hover:text-datum-cyan" href="/admin">← Panel</Link>
-          )}
-        </nav>
-      </header>
-      {children}
-    </div>
-  );
+function Shell({ children }: { children: React.ReactNode }) {
+  return <AdminPageLayout activeKey="/admin/agenda">{children}</AdminPageLayout>;
 }
