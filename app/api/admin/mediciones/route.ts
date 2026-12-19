@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, getAdminIdentity } from "@/lib/admin-auth";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
-import { parseMedicionInput } from "@/lib/mediciones";
-import { sincronizarReservas } from "@/lib/mediciones-sync";
+import { parseMedicionInput, type EstadoMedicion } from "@/lib/mediciones";
+import { actualizarVisitaDeMedicion, sincronizarReservas } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 // Datos de clientes (direcciones y entregas): nunca en caché y solo con sesión.
@@ -97,7 +97,9 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la medición." }, { status: 404, headers: noStore });
-  return NextResponse.json({ medicion: maskImporte(data, access.role), aviso }, { headers: noStore });
+  // Si cambia el estado, la visita de la agenda de la que viene la sigue.
+  const visita = parsed.data.estado ? await actualizarVisitaDeMedicion(supabase, id, parsed.data.estado as EstadoMedicion) : null;
+  return NextResponse.json({ medicion: maskImporte(data, access.role), aviso, visita }, { headers: noStore });
 }
 
 /** Borrar es solo del propietario; lo normal es marcarla como cancelada. */

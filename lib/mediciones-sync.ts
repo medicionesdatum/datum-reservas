@@ -1,6 +1,8 @@
+import { getAllowedSlots } from "@/lib/availability";
 import { coordinatesFor } from "@/lib/geocode";
+import type { EstadoMedicion } from "@/lib/mediciones";
 import type { getSupabaseAdmin } from "@/lib/supabase";
-import type { Visita } from "@/lib/visitas";
+import type { EstadoVisita, Visita } from "@/lib/visitas";
 
 type Supabase = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -70,18 +72,101 @@ export async function crearMedicionDeVisita(supabase: Supabase, visita: VisitaSy
   }
 }
 
-/** Si la visita cambia, su medición la sigue, salvo que ya haya avanzado (medida o con planos). */
-export async function actualizarMedicionDeVisita(supabase: Supabase, visita: VisitaSync & Pick<Visita, "estado">) {
+/**
+ * Estado que debe tener la medición cuando cambia el estado de su visita, o null si no hay que tocarla.
+ * Programada = pendiente de medir; realizada = medida, faltan los planos; cancelada = cancelada.
+ * Una medición que ya avanzó más (planos hechos) no retrocede por un cambio en la visita.
+ */
+export function estadoMedicionParaVisita(visita: EstadoVisita, medicion: EstadoMedicion): EstadoMedicion | null {
+  if (visita === "realizada") {
+    return medicion === "pendiente_medicion_planos" || medicion === "cancelado" ? "pendiente_planos" : null;
+  }
+  if (visita === "cancelada") {
+    return medicion === "pendiente_medicion_planos" ? "cancelado" : null;
+  }
+  // programada: se reabre una visita cancelada o marcada como realizada por error.
+  return medicion === "pendiente_planos" || medicion === "cancelado" ? "pendiente_medicion_planos" : null;
+}
+
+/** Estado de la visita que corresponde a un estado de la medición. */
+export function estadoVisitaParaMedicion(medicion: EstadoMedicion): EstadoVisita {
+  if (medicion === "pendiente_medicion_planos") return "programada";
+  if (medicion === "cancelado") return "cancelada";
+  return "realizada";
+}
+
+/**
+ * Mantiene el bloqueo del horario de reserva web: una visita programada que cae en un horario de reserva
+ * lo bloquea; si cambia, se cancela, se realiza o se borra, el bloqueo se quita.
+ */
+export async function syncBlock(supabase: Supabase, visita: Pick<Visita, "id" | "cliente" | "tecnico" | "fecha" | "hora" | "estado">) {
+  await supabase.from("blocked_slots").delete().eq("visita_id", visita.id);
+  if (visita.estado !== "programada" || !getAllowedSlots(visita.fecha).includes(visita.hora)) return;
+
+  // Si ya estaba bloqueado por otro motivo el insert falla y no pasa nada: ese horario no se puede reservar igualmente.
+  await supabase.from("blocked_slots").insert({
+    visit_date: visita.fecha,
+    visit_time: visita.hora,
+    reason: `Visita: ${visita.cliente}${visita.tecnico ? ` · ${visita.tecnico}` : ""}`.slice(0, 500),
+    visita_id: visita.id
+  });
+}
+
+export type EstadoCambiado = { id: string; estado: string };
+
+/**
+ * Si la visita cambia, su medición la sigue. Mientras la medición esté pendiente de medir se mantienen iguales
+ * cliente, dirección, fecha, técnico y punto del mapa; al marcar la visita como realizada solo cambia el estado
+ * (no se pisa lo que se haya editado en la tabla). Devuelve el estado nuevo de la medición si cambió.
+ */
+export async function actualizarMedicionDeVisita(
+  supabase: Supabase,
+  visita: VisitaSync & Pick<Visita, "estado">
+): Promise<EstadoCambiado | null> {
   try {
     const { data: medicion } = await supabase.from("mediciones").select("id,estado").eq("visita_id", visita.id).maybeSingle();
-    if (!medicion || (medicion.estado !== "pendiente_medicion_planos" && medicion.estado !== "cancelado")) return;
-    const estado = visita.estado === "cancelada" ? "cancelado" : "pendiente_medicion_planos";
+    if (!medicion) return null;
+    const actual = medicion.estado as EstadoMedicion;
+    const estado = estadoMedicionParaVisita(visita.estado, actual);
+    const sigueSinMedir = actual === "pendiente_medicion_planos" || (actual === "cancelado" && visita.estado === "programada");
+    const campos = sigueSinMedir && visita.estado !== "realizada" ? camposDeVisita(visita) : {};
+    if (!estado && Object.keys(campos).length === 0) return null;
     await supabase
       .from("mediciones")
-      .update({ ...camposDeVisita(visita), estado, updated_at: new Date().toISOString() })
+      .update({ ...campos, ...(estado ? { estado } : {}), updated_at: new Date().toISOString() })
       .eq("id", medicion.id);
+    return { id: medicion.id as string, estado: estado ?? actual };
   } catch {
     // No bloquea el cambio de la visita.
+    return null;
+  }
+}
+
+/**
+ * Si la medición cambia de estado, su visita de la agenda la sigue (y su bloqueo del horario web).
+ * Devuelve la visita con su estado nuevo, o null si la medición no viene de una visita o ya coincidía.
+ */
+export async function actualizarVisitaDeMedicion(
+  supabase: Supabase,
+  medicionId: string,
+  estado: EstadoMedicion
+): Promise<EstadoCambiado | null> {
+  try {
+    const { data: medicion } = await supabase.from("mediciones").select("visita_id").eq("id", medicionId).maybeSingle();
+    if (!medicion?.visita_id) return null;
+    const nuevo = estadoVisitaParaMedicion(estado);
+    const { data: visita } = await supabase
+      .from("visitas")
+      .update({ estado: nuevo, updated_at: new Date().toISOString() })
+      .eq("id", medicion.visita_id)
+      .neq("estado", nuevo)
+      .select("id,cliente,tecnico,fecha,hora,estado")
+      .maybeSingle();
+    if (!visita) return null;
+    await syncBlock(supabase, visita as Pick<Visita, "id" | "cliente" | "tecnico" | "fecha" | "hora" | "estado">);
+    return { id: visita.id as string, estado: nuevo };
+  } catch {
+    return null;
   }
 }
 

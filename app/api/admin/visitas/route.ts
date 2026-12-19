@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess, type AdminAccess } from "@/lib/admin-auth";
-import { getAllowedSlots } from "@/lib/availability";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
-import { actualizarMedicionDeVisita, borrarMedicionDeVisita, crearMedicionDeVisita } from "@/lib/mediciones-sync";
+import { actualizarMedicionDeVisita, borrarMedicionDeVisita, crearMedicionDeVisita, syncBlock } from "@/lib/mediciones-sync";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { parseVisitaInput, visitasSolapan, type Visita } from "@/lib/visitas";
 
@@ -24,23 +23,6 @@ function notConfigured() {
 
 function failure(message: string) {
   return NextResponse.json({ error: message }, { status: 500, headers: noStore });
-}
-
-/**
- * Mantiene el bloqueo del horario de reserva web: una visita programada que cae en un
- * horario de reserva lo bloquea; si cambia, se cancela o se borra, el bloqueo se quita.
- */
-async function syncBlock(supabase: Supabase, visita: Visita) {
-  await supabase.from("blocked_slots").delete().eq("visita_id", visita.id);
-  if (visita.estado !== "programada" || !getAllowedSlots(visita.fecha).includes(visita.hora)) return;
-
-  // Si ya estaba bloqueado por otro motivo el insert falla y no pasa nada: ese horario no se puede reservar igualmente.
-  await supabase.from("blocked_slots").insert({
-    visit_date: visita.fecha,
-    visit_time: visita.hora,
-    reason: `Visita: ${visita.cliente}${visita.tecnico ? ` · ${visita.tecnico}` : ""}`.slice(0, 500),
-    visita_id: visita.id
-  });
 }
 
 /** La máquina es una sola: dos mediciones no pueden coincidir, ni visitas apuntadas ni reservas web. */
@@ -172,8 +154,8 @@ export async function PATCH(request: Request) {
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la visita." }, { status: 404, headers: noStore });
   await syncBlock(supabase, data as Visita);
-  await actualizarMedicionDeVisita(supabase, data as Visita);
-  return NextResponse.json({ visita: data, aviso }, { headers: noStore });
+  const medicion = await actualizarMedicionDeVisita(supabase, data as Visita);
+  return NextResponse.json({ visita: data, aviso, medicion }, { headers: noStore });
 }
 
 export async function DELETE(request: Request) {
