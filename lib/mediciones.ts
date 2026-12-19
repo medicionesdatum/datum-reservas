@@ -52,6 +52,11 @@ export function isPending(estado: EstadoMedicion) {
   return estado === "pendiente_medicion_planos" || estado === "pendiente_planos";
 }
 
+/** Ya se ha medido (aunque falten los planos): es lo que el mapa llama "medición hecha". */
+export function isMedida(estado: EstadoMedicion) {
+  return estado === "pendiente_planos" || estado === "hecho";
+}
+
 /** Entrega vencida: sigue pendiente y la fecha de entrega ya pasó (today en formato AAAA-MM-DD). */
 export function isOverdue(medicion: Pick<Medicion, "estado" | "fecha_entrega">, today: string) {
   return isPending(medicion.estado) && Boolean(medicion.fecha_entrega) && (medicion.fecha_entrega as string) < today;

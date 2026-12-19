@@ -13,7 +13,7 @@ import {
   type ContactLevel,
   type Inmobiliaria
 } from "@/lib/inmobiliarias";
-import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
+import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isMedida, isPending, type Medicion } from "@/lib/mediciones";
 import { tecnicoEstilo, type Visita } from "@/lib/visitas";
 import { enlaceGoogleMaps, planificarRutas, type Ruta } from "@/lib/rutas";
 import { AdminPageLayout } from "@/components/AdminPageLayout";
@@ -251,6 +251,11 @@ export default function InmobiliariasAdmin() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
       setMediciones((current) => current.map((item) => (item.id === id ? (payload.medicion as Medicion) : item)));
+      // Si la medición viene de una visita de la agenda, la visita ha cambiado con ella.
+      if (payload.visita) {
+        const cambiada = payload.visita as { id: string; estado: Visita["estado"] };
+        setVisitas((current) => current.map((item) => (item.id === cambiada.id ? { ...item, estado: cambiada.estado } : item)));
+      }
       if (payload.aviso) setToast(payload.aviso);
       return null;
     } catch {
@@ -269,6 +274,11 @@ export default function InmobiliariasAdmin() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return payload.error ?? "No se pudo guardar el cambio.";
       setVisitas((current) => current.map((item) => (item.id === id ? (payload.visita as Visita) : item)));
+      // Su medición sigue a la visita (realizada = medida, faltan planos).
+      if (payload.medicion) {
+        const cambiada = payload.medicion as { id: string; estado: Medicion["estado"] };
+        setMediciones((current) => current.map((item) => (item.id === cambiada.id ? { ...item, estado: cambiada.estado } : item)));
+      }
       if (payload.aviso) setToast(payload.aviso);
       return null;
     } catch {
@@ -281,13 +291,13 @@ export default function InmobiliariasAdmin() {
     [mediciones]
   );
   const visibleMed = useMemo(
-    () => placedMed.filter((m) => (isPending(m.estado) ? showMedPending : showMedDone)),
+    () => placedMed.filter((m) => (isMedida(m.estado) ? showMedDone : showMedPending)),
     [placedMed, showMedPending, showMedDone]
   );
   const medCounts = useMemo(
     () => ({
-      pending: placedMed.filter((m) => isPending(m.estado)).length,
-      done: placedMed.filter((m) => !isPending(m.estado)).length,
+      pending: placedMed.filter((m) => !isMedida(m.estado)).length,
+      done: placedMed.filter((m) => isMedida(m.estado)).length,
       unplaced: mediciones.filter((m) => m.lat === null && isPending(m.estado)).length
     }),
     [placedMed, mediciones]
@@ -376,7 +386,7 @@ export default function InmobiliariasAdmin() {
       medMarkersRef.current.forEach((marker) => marker.remove());
       medMarkersRef.current.clear();
       for (const m of visibleMed) {
-        const pending = isPending(m.estado);
+        const pending = !isMedida(m.estado);
         const marker = L.circleMarker([m.lat as number, m.lon as number], {
           radius: 9,
           color: "#ffffff",
@@ -1026,7 +1036,7 @@ export default function InmobiliariasAdmin() {
                       }}
                       type="button"
                     >
-                      <span className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: isPending(m.estado) ? COLOR_MED_PENDING : COLOR_MED_DONE }} />
+                      <span className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: isMedida(m.estado) ? COLOR_MED_DONE : COLOR_MED_PENDING }} />
                       <span>
                         <span className="block font-semibold text-white">{formatNumero(m)} · {m.direccion}</span>
                         <span className="block text-xs text-slate-400">{ESTADO_LABELS[m.estado]}{m.fecha_entrega ? ` · entrega ${formatDate(m.fecha_entrega)}` : ""}</span>
