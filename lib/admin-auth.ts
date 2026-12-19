@@ -12,6 +12,20 @@ const defaultAdminEmails = [
 // Códigos de Postgres/PostgREST cuando la migración admin_credentials aún no se ha ejecutado.
 const missingTableCodes = new Set(["42P01", "PGRST205"]);
 
+// Cada llamada del panel comprobaba la clave con una consulta a la base de datos. Las sesiones ya abiertas
+// reutilizan el resultado unos segundos: así una clave cambiada o un compañero desactivado deja de valer
+// como máximo a los 15 s en otra instancia (al instante en la misma). El inicio de sesión nunca usa la caché.
+const AUTH_CACHE_MS = 15_000;
+type Cached<T> = { value: T; expires: number };
+let storedPasswordCache: Cached<StoredPassword> | null = null;
+const teamMemberCache = new Map<string, Cached<TeamMember | null>>();
+
+/** Olvida las comprobaciones guardadas: se llama al cambiar la clave o el equipo. */
+export function clearAdminAuthCache() {
+  storedPasswordCache = null;
+  teamMemberCache.clear();
+}
+
 type StoredPassword =
   | { status: "none" }
   | { status: "set"; hash: string }
@@ -21,7 +35,15 @@ type StoredPassword =
  * La clave cambiada desde el portal se guarda como hash en Supabase y tiene
  * prioridad sobre ADMIN_PASSWORD. Si la tabla no existe se usa la variable de entorno.
  */
-async function getStoredPassword(): Promise<StoredPassword> {
+async function getStoredPassword(options: { fresh?: boolean } = {}): Promise<StoredPassword> {
+  if (!options.fresh && storedPasswordCache && storedPasswordCache.expires > Date.now()) return storedPasswordCache.value;
+  const value = await readStoredPassword();
+  // Un error de la base no se guarda: se vuelve a intentar en la siguiente llamada.
+  if (value.status !== "error") storedPasswordCache = { value, expires: Date.now() + AUTH_CACHE_MS };
+  return value;
+}
+
+async function readStoredPassword(): Promise<StoredPassword> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return { status: "none" };
 
@@ -83,7 +105,9 @@ export type AdminAccess = { email: string; role: AdminRole; marker: string };
 type TeamMember = { email: string; hash: string };
 
 /** Compañero activo con acceso limitado (tabla admin_equipo), o null si no existe, está desactivado o la tabla falta. */
-async function getTeamMember(email: string): Promise<TeamMember | null> {
+async function getTeamMember(email: string, options: { fresh?: boolean } = {}): Promise<TeamMember | null> {
+  const cached = teamMemberCache.get(email);
+  if (!options.fresh && cached && cached.expires > Date.now()) return cached.value;
   const supabase = getSupabaseAdmin();
   if (!supabase || !email) return null;
   const { data, error } = await supabase
@@ -91,8 +115,11 @@ async function getTeamMember(email: string): Promise<TeamMember | null> {
     .select("email,password_hash,activo")
     .eq("email", email)
     .maybeSingle();
-  if (error || !data?.activo || !data.password_hash) return null;
-  return { email: data.email, hash: data.password_hash };
+  if (error) return null;
+  const member = !data?.activo || !data.password_hash ? null : { email: data.email as string, hash: data.password_hash as string };
+  if (teamMemberCache.size > 50) teamMemberCache.clear();
+  teamMemberCache.set(email, { value: member, expires: Date.now() + AUTH_CACHE_MS });
+  return member;
 }
 
 /** Marcador de la clave de un compañero: cambiar su clave cierra sus sesiones. */
@@ -139,13 +166,13 @@ export async function getAdminAccess(request: Request): Promise<AdminAccess | nu
   if (!submittedEmail || !submittedPassword) return null;
 
   if (allowedEmails.includes(submittedEmail)) {
-    const stored = await getStoredPassword();
+    const stored = await getStoredPassword({ fresh: true });
     if (!(await matchesCurrentPassword(submittedPassword, stored))) return null;
     const marker = await getCredentialMarker(stored);
     return marker ? { email: submittedEmail, role: "admin", marker } : null;
   }
 
-  const member = await getTeamMember(submittedEmail);
+  const member = await getTeamMember(submittedEmail, { fresh: true });
   if (!member || !(await verifyAdminPasswordHash(submittedPassword, member.hash))) return null;
   return { email: member.email, role: "equipo", marker: teamCredentialMarker(member.hash) };
 }
@@ -170,10 +197,10 @@ export async function isAdminAuthorized(request: Request) {
 
 /** Marcador de la clave vigente, para firmar la cookie de sesión. */
 export async function getCurrentCredentialMarker() {
-  return getCredentialMarker(await getStoredPassword());
+  return getCredentialMarker(await getStoredPassword({ fresh: true }));
 }
 
 /** Comprueba una clave contra la vigente (hash guardado o ADMIN_PASSWORD). */
 export async function isCurrentAdminPassword(candidate: string) {
-  return matchesCurrentPassword(candidate, await getStoredPassword());
+  return matchesCurrentPassword(candidate, await getStoredPassword({ fresh: true }));
 }

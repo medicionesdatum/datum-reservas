@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminIdentity, getOwnerEmails } from "@/lib/admin-auth";
+import { clearAdminAuthCache, getAdminIdentity, getOwnerEmails } from "@/lib/admin-auth";
 import { normalizeTeamEmail, parseTeamMemberCreate, parseTeamMemberUpdate } from "@/lib/admin-equipo";
 import { hashAdminPassword } from "@/lib/admin-password";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -66,6 +66,7 @@ export async function POST(request: Request) {
     .select(columns)
     .single();
   if (error) return tableError();
+  clearAdminAuthCache();
   return NextResponse.json({ member: data }, { status: 201, headers: noStore });
 }
 
@@ -90,6 +91,7 @@ export async function PATCH(request: Request) {
   const { data, error } = await supabase.from("admin_equipo").update(update).eq("email", email).select(columns).maybeSingle();
   if (error) return tableError();
   if (!data) return NextResponse.json({ error: "No existe ese compañero." }, { status: 404, headers: noStore });
+  clearAdminAuthCache();
   return NextResponse.json({ member: data }, { headers: noStore });
 }
 
@@ -104,5 +106,6 @@ export async function DELETE(request: Request) {
 
   const { error } = await supabase.from("admin_equipo").delete().eq("email", email);
   if (error) return tableError();
+  clearAdminAuthCache();
   return NextResponse.json({ ok: true }, { headers: noStore });
 }

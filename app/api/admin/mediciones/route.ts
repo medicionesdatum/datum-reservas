@@ -33,14 +33,17 @@ export async function GET(request: Request) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return notConfigured();
 
-  // Las reservas web nuevas con señal pagada entran solas en la tabla.
-  await sincronizarReservas(supabase);
-  const { data, error } = await supabase
-    .from("mediciones")
-    .select(columns)
-    .order("numero", { ascending: false })
-    .order("sufijo", { ascending: false })
-    .limit(5000);
+  const leer = () =>
+    supabase
+      .from("mediciones")
+      .select(columns)
+      .order("numero", { ascending: false })
+      .order("sufijo", { ascending: false })
+      .limit(5000);
+  // Las reservas web nuevas con señal pagada entran solas en la tabla. Se sincroniza a la vez que se lee
+  // (antes se esperaba a la sincronización): solo si entró algo nuevo se vuelve a leer.
+  const [sincronizado, primera] = await Promise.all([sincronizarReservas(supabase), leer()]);
+  const { data, error } = sincronizado && !primera.error ? await leer() : primera;
   if (error) return failure("No se pudieron cargar las mediciones. ¿Está ejecutada la migración mediciones?");
   return NextResponse.json({ mediciones: (data ?? []).map((row) => maskImporte(row, access.role)), rol: access.role }, { headers: noStore });
 }

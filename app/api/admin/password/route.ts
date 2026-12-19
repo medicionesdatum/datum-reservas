@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { credentialMarkerForHash, getAdminIdentity, isCurrentAdminPassword } from "@/lib/admin-auth";
+import { clearAdminAuthCache, credentialMarkerForHash, getAdminIdentity, isCurrentAdminPassword } from "@/lib/admin-auth";
 import { hashAdminPassword, validateNewAdminPassword } from "@/lib/admin-password";
 import { adminSessionSetCookie, createAdminSessionToken } from "@/lib/admin-session";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -52,6 +52,7 @@ export async function POST(request: Request) {
   }
 
   // Las sesiones abiertas con la clave anterior caducan; esta se renueva con la nueva.
+  clearAdminAuthCache();
   const response = NextResponse.json({ ok: true });
   const token = createAdminSessionToken(email, credentialMarkerForHash(passwordHash));
   if (token) response.headers.append("Set-Cookie", adminSessionSetCookie(token));
