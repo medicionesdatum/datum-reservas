@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase", () => ({
   })
 }));
 
-const { getAdminAccess, getAdminIdentity, isTeamOrAdminAuthorized, teamCredentialMarker } = await import("@/lib/admin-auth");
+const { clearAdminAuthCache, getAdminAccess, getAdminIdentity, isTeamOrAdminAuthorized, teamCredentialMarker } = await import("@/lib/admin-auth");
 
 const OWNER = "owner@example.com";
 const OWNER_PASSWORD = "clave-propietario-123";
@@ -35,6 +35,7 @@ describe("acceso por rol", () => {
     process.env.ADMIN_EMAILS = OWNER;
     process.env.ADMIN_PASSWORD = OWNER_PASSWORD;
     state.member = { email: TEAM, password_hash: await hashAdminPassword(TEAM_PASSWORD), activo: true };
+    clearAdminAuthCache();
   });
 
   it("el propietario entra como admin con la clave compartida", async () => {
@@ -68,6 +69,23 @@ describe("acceso por rol", () => {
     expect(await getAdminAccess(request(cookie))).toMatchObject({ email: TEAM, role: "equipo" });
 
     state.member = { ...state.member!, password_hash: await hashAdminPassword("clave-nueva-del-companero") };
+    // Las rutas de equipo y clave vacían la caché al guardar el cambio.
+    clearAdminAuthCache();
+    expect(await getAdminAccess(request(cookie))).toBeNull();
+  });
+
+  it("las sesiones abiertas reutilizan la comprobación unos segundos, pero el inicio de sesión no", async () => {
+    const token = createAdminSessionToken(TEAM, teamCredentialMarker(state.member!.password_hash))!;
+    const cookie = { cookie: `datum_admin_session=${token}` };
+    expect(await getAdminAccess(request(cookie))).toMatchObject({ role: "equipo" });
+
+    // Se desactiva al compañero sin vaciar la caché: la sesión aún vale (como máximo 15 s en otra instancia)...
+    state.member = { ...state.member!, activo: false };
+    expect(await getAdminAccess(request(cookie))).toMatchObject({ role: "equipo" });
+    // ...pero entrar de nuevo con su clave consulta la base y ya no deja.
+    expect(await getAdminAccess(request({ "x-admin-email": TEAM, "x-admin-password": TEAM_PASSWORD }))).toBeNull();
+    // Y al vaciar la caché la sesión también cae.
+    clearAdminAuthCache();
     expect(await getAdminAccess(request(cookie))).toBeNull();
   });
 

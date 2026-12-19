@@ -203,7 +203,9 @@ export async function borrarMedicionDeVisita(supabase: Supabase, visitaId: strin
 }
 
 /** Mete en la tabla las reservas web nuevas con señal pagada y anula las de reservas canceladas. */
-export async function sincronizarReservas(supabase: Supabase) {
+/** Importa las reservas web nuevas y cancela las anuladas. Devuelve true si cambió algo en la tabla. */
+export async function sincronizarReservas(supabase: Supabase): Promise<boolean> {
+  let cambio = false;
   try {
     const { data: reservas } = await supabase
       .from("reservations")
@@ -211,7 +213,7 @@ export async function sincronizarReservas(supabase: Supabase) {
       .gte("created_at", `${RESERVAS_DESDE}T00:00:00Z`)
       .in("operational_status", [...RESERVA_ACTIVA, ...RESERVA_ANULADA])
       .limit(500);
-    if (!reservas || reservas.length === 0) return;
+    if (!reservas || reservas.length === 0) return false;
 
     const { data: enlazadas } = await supabase
       .from("mediciones")
@@ -224,6 +226,7 @@ export async function sincronizarReservas(supabase: Supabase) {
     for (const reserva of nuevas.slice(0, MAX_NUEVAS)) {
       const coords = await coordinatesFor(reserva.full_address);
       await supabase.from("mediciones").insert(medicionDesdeReserva(reserva, coords));
+      cambio = true;
     }
 
     const anuladas = reservas
@@ -235,8 +238,10 @@ export async function sincronizarReservas(supabase: Supabase) {
         .update({ estado: "cancelado", updated_at: new Date().toISOString() })
         .in("reserva_id", anuladas)
         .eq("estado", "pendiente_medicion_planos");
+      cambio = true;
     }
   } catch {
     // La tabla se carga igualmente con lo que ya hay.
   }
+  return cambio;
 }
