@@ -5,7 +5,7 @@ import { site } from "@/lib/site-content";
 export function SiteFooter() {
   return (
     <footer className="border-t border-datum-line bg-[#071321]">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 md:grid-cols-2 md:px-8 md:py-16 lg:grid-cols-[1.2fr_0.8fr_0.9fr_1fr]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 md:grid-cols-2 md:px-8 md:py-16 lg:grid-cols-[1.2fr_1fr_0.8fr_1.1fr]">
         <div>
           <Image
             alt="DATUM"
@@ -46,25 +46,9 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div>
+        <nav aria-label="Servicios">
           <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
-            Horario de atención
-          </h2>
-          <div className="mt-5 space-y-3 text-sm leading-6 text-slate-300">
-            <p>
-              <strong className="block text-white">Lunes a jueves</strong>
-              08:30 - 17:00
-            </p>
-            <p>
-              <strong className="block text-white">Viernes</strong>
-              08:30 - 14:30
-            </p>
-          </div>
-        </div>
-
-        <nav aria-label="Información legal y corporativa">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
-            Información
+            Servicios
           </h2>
           <div className="mt-5 flex flex-col items-start gap-3 text-sm text-slate-300">
             <Link className="transition hover:text-datum-cyan" href="/servicios">
@@ -82,6 +66,14 @@ export function SiteFooter() {
             <Link className="transition hover:text-datum-cyan" href="/planos-local-comercial-madrid">
               Planos de tu local comercial
             </Link>
+          </div>
+        </nav>
+
+        <nav aria-label="Empresa">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
+            Empresa
+          </h2>
+          <div className="mt-5 flex flex-col items-start gap-3 text-sm text-slate-300">
             <Link className="transition hover:text-datum-cyan" href="/como-trabajamos">
               Cómo trabajamos
             </Link>
@@ -93,18 +85,6 @@ export function SiteFooter() {
             </Link>
             <Link className="transition hover:text-datum-cyan" href="/contacto">
               Contacto
-            </Link>
-            <Link className="transition hover:text-datum-cyan" href="/privacidad">
-              Privacidad
-            </Link>
-            <Link className="transition hover:text-datum-cyan" href="/terminos">
-              Términos y condiciones
-            </Link>
-            <Link
-              className="transition hover:text-datum-cyan"
-              href="/politica-cancelacion"
-            >
-              Política de cancelación
             </Link>
           </div>
         </nav>
@@ -143,10 +123,34 @@ export function SiteFooter() {
               C. de Tarragona 20, Arganzuela, Madrid, 28045
             </a>
           </address>
+          <h2 className="mt-8 text-sm font-semibold uppercase tracking-[0.18em] text-white">
+            Horario de atención
+          </h2>
+          <div className="mt-5 space-y-3 text-sm leading-6 text-slate-300">
+            <p>
+              <strong className="block text-white">Lunes a jueves</strong>
+              08:30 - 17:00
+            </p>
+            <p>
+              <strong className="block text-white">Viernes</strong>
+              08:30 - 14:30
+            </p>
+          </div>
         </div>
       </div>
       <div className="border-t border-white/10 px-5 py-5 text-center text-xs text-slate-500">
         © {new Date().getFullYear()} DATUM Mediciones. Todos los derechos reservados.
+        <nav aria-label="Información legal" className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <Link className="transition hover:text-datum-cyan" href="/privacidad">
+            Privacidad
+          </Link>
+          <Link className="transition hover:text-datum-cyan" href="/terminos">
+            Términos y condiciones
+          </Link>
+          <Link className="transition hover:text-datum-cyan" href="/politica-cancelacion">
+            Política de cancelación
+          </Link>
+        </nav>
         <p className="mt-2">
           Responsable del tratamiento: {site.legalName} · CIF {site.taxId} ·{" "}
           {site.address.streetAddress}, {site.address.postalCode} {site.address.addressLocality}
