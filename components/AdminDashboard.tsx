@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BlogPost } from "@/lib/blog-shared";
 import { formatCurrency, hasRepresentation, services } from "@/lib/pricing";
 import { getAllowedSlots } from "@/lib/availability";
 import { buildReservationsCsv } from "@/lib/reservations-csv";
+import { AdminSidebar } from "@/components/AdminSidebar";
+import { adminViewTitles, isAdminView, teamViews, type AdminRoleName, type AdminView } from "@/lib/admin-nav";
 
 const AdminReviewsView = dynamic(() =>
   import("@/components/AdminReviewsView").then((module) => module.AdminReviewsView)
@@ -78,7 +79,6 @@ type DiscountCode = {
   created_at?: string;
 };
 
-type AdminView = "resumen" | "calendario" | "reservas" | "clientes" | "descuentos" | "blog" | "resenas" | "equipo" | "seguridad";
 
 const statuses = [
   "nueva_solicitud", "pendiente_de_pago", "deposito_pagado", "reserva_confirmada",
@@ -94,48 +94,6 @@ const statusLabels: Record<string, string> = {
   pagado_completo: "Pagado por completo", entregado: "Entregado", cancelado: "Cancelado",
     reprogramado: "Reprogramado", pendiente: "Pendiente", pago_caducado: "Pago caducado"
 };
-
-const viewTitles: Record<AdminView, string> = {
-  resumen: "Resumen", calendario: "Calendario", reservas: "Reservas", clientes: "Clientes",
-  descuentos: "Descuentos", blog: "Blog", resenas: "Reseñas", equipo: "Equipo", seguridad: "Cambiar clave"
-};
-
-type AdminRoleName = "admin" | "equipo";
-type NavItem = { label: string } & ({ view: AdminView } | { href: string });
-type NavGroup = { title: string; adminOnly?: boolean; items: NavItem[] };
-
-// Menú lateral agrupado. El equipo técnico (rol "equipo") solo ve el primer grupo.
-const navGroups: NavGroup[] = [
-  {
-    title: "Trabajo técnico",
-    items: [
-      { label: "Mapa", href: "/admin/inmobiliarias" },
-      { label: "Agenda de visitas", href: "/admin/agenda" },
-      { label: "Mediciones", href: "/admin/mediciones" },
-      { label: "Calendario", view: "calendario" },
-      { label: "Blog", view: "blog" },
-      { label: "Reseñas", view: "resenas" }
-    ]
-  },
-  {
-    title: "Administración",
-    adminOnly: true,
-    items: [
-      { label: "Resumen", view: "resumen" },
-      { label: "Reservas", view: "reservas" },
-      { label: "Clientes", view: "clientes" },
-      { label: "Descuentos", view: "descuentos" }
-    ]
-  },
-  {
-    title: "Ajustes",
-    adminOnly: true,
-    items: [
-      { label: "Equipo", view: "equipo" },
-      { label: "Cambiar clave", view: "seguridad" }
-    ]
-  }
-];
 
 function formatStatus(status: string) {
   return statusLabels[status] ?? status.replaceAll("_", " ");
@@ -159,6 +117,13 @@ export default function AdminDashboard() {
   const [view, setView] = useState<AdminView>("resumen");
   const [role, setRole] = useState<AdminRoleName>("admin");
   const [selectedId, setSelectedId] = useState("");
+
+  /** Vista con la que se abre el panel: la pedida en la dirección (/admin?vista=calendario) si el rol la permite. */
+  function initialView(currentRole: AdminRoleName): AdminView {
+    const wanted = new URLSearchParams(window.location.search).get("vista");
+    if (isAdminView(wanted) && (currentRole === "admin" || teamViews.includes(wanted))) return wanted;
+    return currentRole === "equipo" ? "calendario" : "resumen";
+  }
 
   async function loadDashboard(viaSession = false, sessionRole: AdminRoleName = "admin") {
     setIsLoading(true);
@@ -189,7 +154,7 @@ export default function AdminDashboard() {
       setDiscountCodes([]);
       setBlockedSlots(blockPayload.blockedSlots ?? []);
       setBlogPosts(blogPayload.blogPosts ?? []);
-      setView("calendario");
+      setView(initialView("equipo"));
       setIsLoaded(true);
       return;
     }
@@ -216,6 +181,7 @@ export default function AdminDashboard() {
     setDiscountCodes(discountPayload.discountCodes ?? []);
     setBlogPosts(blogPayload.blogPosts ?? []);
     setSelectedId(reservationPayload.reservations?.[0]?.id ?? "");
+    setView(initialView("admin"));
     setIsLoaded(true);
     if (!viaSession) {
       // Deja una cookie de sesión para no volver a pedir la clave al recargar.
@@ -366,49 +332,14 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07111e] text-white lg:grid lg:grid-cols-[230px_1fr]">
-      <aside className="border-b border-datum-line bg-[#091827] lg:min-h-screen lg:border-b-0 lg:border-r">
-        <div className="flex items-center justify-between px-5 py-5 lg:block lg:px-6 lg:py-7">
-          <div>
-            <p className="text-xl font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span></p>
-            <p className="mt-1 text-xs text-slate-400">Centro de operaciones</p>
-          </div>
-          <div className="text-right lg:mt-8 lg:text-left">
-            <Link className="block text-xs text-slate-400 hover:text-datum-cyan" href="/">Ver reservas públicas</Link>
-            <button className="mt-2 text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
-          </div>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-4 lg:block lg:space-y-1 lg:px-4">
-          {navGroups.filter((group) => !group.adminOnly || role === "admin").map((group) => (
-            <div className="flex gap-1 lg:block lg:space-y-1" key={group.title}>
-              <p className="hidden px-4 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 lg:block">{group.title}</p>
-              {group.items.map((item) => {
-                const base = "flex min-w-max items-center rounded px-4 py-3 text-sm transition lg:w-full";
-                const idle = "text-slate-300 hover:bg-white/5 hover:text-white";
-                if ("href" in item) {
-                  return <Link className={`${base} ${idle}`} href={item.href} key={item.label}>{item.label}</Link>;
-                }
-                return (
-                  <button
-                    className={`${base} ${view === item.view ? "bg-datum-cyan text-datum-ink" : idle}`}
-                    key={item.label}
-                    onClick={() => setView(item.view)}
-                    type="button"
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-      </aside>
+    <div className="min-h-screen bg-[#07111e] text-white lg:flex">
+      <AdminSidebar activeKey={`view:${view}`} onLogout={logout} onSelectView={setView} role={role} />
 
-      <main className="min-w-0 px-4 py-6 md:px-8 lg:px-10 lg:py-8">
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-8 lg:px-10 lg:py-8">
         <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-datum-cyan">Administración</p>
-            <h1 className="mt-2 text-3xl font-semibold">{viewTitles[view]}</h1>
+            <h1 className="mt-2 text-3xl font-semibold">{adminViewTitles[view]}</h1>
           </div>
           <p className="text-sm capitalize text-slate-400">{new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</p>
         </header>

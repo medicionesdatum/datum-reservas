@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminIdentity, isTeamOrAdminAuthorized } from "@/lib/admin-auth";
+import { getAdminAccess, getAdminIdentity } from "@/lib/admin-auth";
 import { coordinatesFor, coordinatesForEdit } from "@/lib/geocode";
 import { parseMedicionInput } from "@/lib/mediciones";
 import { sincronizarReservas } from "@/lib/mediciones-sync";
@@ -9,6 +9,11 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 const noStore = { "Cache-Control": "no-store" };
 const columns =
   "id,numero,sufijo,direccion,fecha_medicion,sin_medicion,fecha_entrega_parcial,fecha_entrega,estado,responsables,responsable_o,notas,lat,lon,cliente,importe";
+
+/** El importe es del propietario: el equipo técnico nunca lo recibe ni lo puede cambiar. */
+function maskImporte<T extends { importe?: unknown }>(row: T, role: string): T {
+  return role === "admin" ? row : { ...row, importe: null };
+}
 
 function unauthorized() {
   return NextResponse.json({ error: "No autorizado" }, { status: 401, headers: noStore });
@@ -23,7 +28,8 @@ function failure(message: string) {
 }
 
 export async function GET(request: Request) {
-  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
+  const access = await getAdminAccess(request);
+  if (!access) return unauthorized();
   const supabase = getSupabaseAdmin();
   if (!supabase) return notConfigured();
 
@@ -36,14 +42,17 @@ export async function GET(request: Request) {
     .order("sufijo", { ascending: false })
     .limit(5000);
   if (error) return failure("No se pudieron cargar las mediciones. ¿Está ejecutada la migración mediciones?");
-  return NextResponse.json({ mediciones: data ?? [] }, { headers: noStore });
+  return NextResponse.json({ mediciones: (data ?? []).map((row) => maskImporte(row, access.role)), rol: access.role }, { headers: noStore });
 }
 
 /** Crea una medición con el siguiente número libre (lo asigna la base de datos). */
 export async function POST(request: Request) {
-  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
+  const access = await getAdminAccess(request);
+  if (!access) return unauthorized();
 
-  const parsed = parseMedicionInput((await request.json().catch(() => null)) ?? {});
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  if (access.role !== "admin") delete body.importe;
+  const parsed = parseMedicionInput(body);
   if (!parsed.data) return NextResponse.json({ error: parsed.error }, { status: 400, headers: noStore });
 
   const supabase = getSupabaseAdmin();
@@ -51,18 +60,21 @@ export async function POST(request: Request) {
 
   const { data, error } = await supabase.from("mediciones").insert({ ...parsed.data, ...(typeof parsed.data.direccion === "string" ? await coordinatesFor(parsed.data.direccion) : {}) }).select(columns).single();
   if (error) return failure("No se pudo crear la medición.");
-  return NextResponse.json({ medicion: data }, { status: 201, headers: noStore });
+  return NextResponse.json({ medicion: maskImporte(data, access.role) }, { status: 201, headers: noStore });
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isTeamOrAdminAuthorized(request))) return unauthorized();
+  const access = await getAdminAccess(request);
+  if (!access) return unauthorized();
 
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return NextResponse.json({ error: "Medición no válida." }, { status: 400, headers: noStore });
   }
 
-  const parsed = parseMedicionInput(await request.json().catch(() => null));
+  const patchBody = await request.json().catch(() => null);
+  if (access.role !== "admin" && patchBody && typeof patchBody === "object") delete (patchBody as Record<string, unknown>).importe;
+  const parsed = parseMedicionInput(patchBody);
   if (!parsed.data) return NextResponse.json({ error: parsed.error }, { status: 400, headers: noStore });
   if (Object.keys(parsed.data).length === 0) {
     return NextResponse.json({ error: "No hay nada que cambiar." }, { status: 400, headers: noStore });
@@ -85,7 +97,7 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) return failure("No se pudo guardar el cambio.");
   if (!data) return NextResponse.json({ error: "No se encontró la medición." }, { status: 404, headers: noStore });
-  return NextResponse.json({ medicion: data, aviso }, { headers: noStore });
+  return NextResponse.json({ medicion: maskImporte(data, access.role), aviso }, { headers: noStore });
 }
 
 /** Borrar es solo del propietario; lo normal es marcarla como cancelada. */

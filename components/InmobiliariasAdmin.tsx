@@ -16,6 +16,7 @@ import {
 import { ESTADOS, ESTADO_LABELS, estadoText, formatNumero, isPending, type Medicion } from "@/lib/mediciones";
 import { tecnicoEstilo, type Visita } from "@/lib/visitas";
 import { enlaceGoogleMaps, planificarRutas, type Ruta } from "@/lib/rutas";
+import { AdminPageLayout } from "@/components/AdminPageLayout";
 
 type Filter = "todas" | "pendientes" | "visitadas";
 type ContactFilter = "todos" | "ninguno" | "sin_telefono" | "sin_email";
@@ -1122,43 +1123,7 @@ function ContactBadges({ item, distance }: { item: Inmobiliaria; distance?: numb
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const [role, setRole] = useState<string | null>(null);
-  useEffect(() => {
-    // Un compañero con acceso limitado no tiene panel al que volver: solo puede cerrar sesión.
-    fetch("/api/admin/session", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => setRole(payload?.role ?? null))
-      .catch(() => undefined);
-  }, []);
-
-  async function logout() {
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => undefined);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = "/admin";
-  }
-
-  return (
-    <div className="flex h-dvh flex-col bg-[#07111e] text-white">
-      <header className="flex items-center justify-between border-b border-datum-line bg-[#091827] px-4 py-3">
-        <div>
-          <p className="text-lg font-semibold tracking-[0.12em]">DATUM<span className="text-datum-cyan">.</span> <span className="text-sm font-normal tracking-normal text-slate-300">Mapa</span></p>
-        </div>
-        <nav className="flex items-center gap-4">
-          <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/mediciones">Mediciones</Link>
-          <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin/agenda">Agenda</Link>
-          {role === "equipo" ? (
-            <>
-              <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">Calendario y blog</Link>
-              <button className="text-xs text-slate-400 hover:text-datum-cyan" onClick={logout} type="button">Cerrar sesión</button>
-            </>
-          ) : (
-            <Link className="text-xs text-slate-400 hover:text-datum-cyan" href="/admin">← Volver al panel</Link>
-          )}
-        </nav>
-      </header>
-      {children}
-    </div>
-  );
+  return <AdminPageLayout activeKey="/admin/inmobiliarias">{children}</AdminPageLayout>;
 }
 
 function DetailPanel({
