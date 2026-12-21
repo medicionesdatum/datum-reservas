@@ -3,10 +3,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { MoreInfoMenu } from "@/components/MoreInfoMenu";
+import { NavDropdown, type NavDropdownItem } from "@/components/NavDropdown";
+
+// Mismas páginas y nombres que el pie de página.
+const serviceItems: readonly NavDropdownItem[] = [
+  { label: "Escaneado láser 3D en Madrid", href: "/escaneado-laser-madrid" },
+  { label: "Planos para ITE y licencia", href: "/planos-ite-licencia-madrid" },
+  { label: "Planos para reformar tu vivienda", href: "/levantamiento-planos-vivienda-reforma-madrid" },
+  { label: "Planos de tu local comercial", href: "/planos-local-comercial-madrid" },
+  { label: "Todos los servicios y FAQ", href: "/servicios" }
+];
+
+const companyItems: readonly NavDropdownItem[] = [
+  { label: "Cómo trabajamos", href: "/como-trabajamos" },
+  { label: "Sobre DATUM", href: "/sobre-datum" },
+  { label: "Comparativa", href: "/servicios#comparativa" },
+  { label: "Casos de uso", href: "/servicios#casos-de-uso" }
+];
 
 const navButtonClass =
   "rounded-md border border-datum-cyan/70 bg-datum-cyan/10 px-3 py-2 text-center font-semibold text-datum-cyan transition hover:bg-datum-cyan hover:text-datum-ink lg:px-4";
+// Reservar es la acción principal: relleno en cian.
+const ctaButtonClass =
+  "rounded-md border border-datum-cyan bg-datum-cyan px-3 py-2 text-center font-semibold text-datum-ink transition hover:bg-white hover:border-white lg:px-5";
 
 export function SiteNavigation({ compact = false }: { compact?: boolean }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -59,7 +78,8 @@ export function SiteNavigation({ compact = false }: { compact?: boolean }) {
         } w-full grid-cols-1 gap-2 rounded-lg border border-datum-line bg-[#06111f] p-3 text-sm text-slate-200 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:justify-end lg:gap-x-4 lg:gap-y-2 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 xl:gap-x-5`}
         id="site-navigation-links"
       >
-        <MoreInfoMenu onNavigate={closeMobileMenu} />
+        <NavDropdown items={serviceItems} label="Servicios" onNavigate={closeMobileMenu} />
+        <NavDropdown items={companyItems} label="Empresa" onNavigate={closeMobileMenu} />
         <Link
           className={navButtonClass}
           href="/blog"
@@ -69,31 +89,17 @@ export function SiteNavigation({ compact = false }: { compact?: boolean }) {
         </Link>
         <Link
           className={navButtonClass}
-          href="/servicios#preguntas-frecuentes"
-          onClick={closeMobileMenu}
-        >
-          FAQ
-        </Link>
-        <Link
-          className={navButtonClass}
-          href="/#reserva"
-          onClick={closeMobileMenu}
-        >
-          Reservar
-        </Link>
-        <Link
-          className={navButtonClass}
           href="/contacto"
           onClick={closeMobileMenu}
         >
           Contacto
         </Link>
         <Link
-          className={navButtonClass}
-          href="/admin"
+          className={ctaButtonClass}
+          href="/#reserva"
           onClick={closeMobileMenu}
         >
-          Acceso admin
+          Reservar
         </Link>
       </div>
     </nav>
