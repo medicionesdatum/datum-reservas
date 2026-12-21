@@ -150,6 +150,9 @@ export function SiteFooter() {
           <Link className="transition hover:text-datum-cyan" href="/politica-cancelacion">
             Política de cancelación
           </Link>
+          <Link className="transition hover:text-datum-cyan" href="/admin">
+            Acceso equipo
+          </Link>
         </nav>
         <p className="mt-2">
           Responsable del tratamiento: {site.legalName} · CIF {site.taxId} ·{" "}
