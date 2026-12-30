@@ -226,7 +226,9 @@ export default function ViviendaReformaMadridPage() {
         <li>El modelo 3D incluye solo los elementos visibles al escáner: no modelamos instalaciones ocultas.</li>
         <li>
           La reserva online cubre viviendas en Madrid ciudad de hasta 1.000 m². Fuera de Madrid ciudad o por encima,
-          hacemos presupuesto personalizado: {site.email}.
+          hacemos presupuesto personalizado: pídelo sin pago en el{" "}
+          <Link className="text-datum-cyan underline underline-offset-4 hover:text-cyan-200" href="/#reserva">formulario de reserva</Link>{" "}
+          o escríbenos a {site.email}.
         </li>
       </ul>
 

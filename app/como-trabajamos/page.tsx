@@ -110,7 +110,7 @@ export default function HowWeWorkPage() {
       <p>
         Eliges el servicio, las características del inmueble, el tipo de representación, tus datos y la fecha. Pagas
         un depósito y recibes la confirmación. La reserva online cubre inmuebles en Madrid ciudad de hasta 1.000 m².
-        Para otros casos, presupuesto personalizado por email.
+        Para otros casos, pide presupuesto sin pago en el mismo formulario o por correo.
       </p>
       <p>
         La reserva automática requiere al menos 24 horas de anticipación; no hay reservas automáticas para el mismo

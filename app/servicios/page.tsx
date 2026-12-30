@@ -300,7 +300,11 @@ export default function ServicesPage() {
               ))}
             </div>
             <p className="mt-6 text-sm leading-6 text-slate-400">
-              Precios desde, sin IVA, para Madrid ciudad. El precio final depende de la superficie y se calcula al reservar. Para más de {MAX_BOOKABLE_SURFACE_LABEL} m² o fuera de Madrid ciudad, escríbenos a{" "}
+              Precios desde, sin IVA, para Madrid ciudad. El precio final depende de la superficie y se calcula al reservar. Para más de {MAX_BOOKABLE_SURFACE_LABEL} m² o fuera de Madrid ciudad, pide presupuesto sin pago en el{" "}
+              <Link className="underline underline-offset-4 hover:text-datum-cyan" href="/#reserva">
+                formulario de reserva
+              </Link>{" "}
+              o escríbenos a{" "}
               <a className="underline underline-offset-4 hover:text-datum-cyan" href={`mailto:${site.email}`}>
                 {site.email}
               </a>
@@ -383,6 +387,7 @@ export default function ServicesPage() {
                 <tbody className="divide-y divide-datum-line bg-white/[0.025] text-slate-300">
                   <SpecRow service="Nube de Puntos 3D" technology="PinPoint" formats="E57 / RCP" delivery="1-2 días hábiles" />
                   <SpecRow service="Planos 2D solo planta" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
+                  <SpecRow service="Solo fachadas" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
                   <SpecRow service="Planos 2D completos" technology="ZWCAD" formats="E57 / RCP / DXF-DWG / PDF" delivery="2-3 días hábiles" />
                   <SpecRow service="Modelo 3D Revit" technology="Revit" formats="E57 / RCP / RVT-IFC / DXF-DWG / PDF" delivery="3-5 días hábiles" />
                 </tbody>

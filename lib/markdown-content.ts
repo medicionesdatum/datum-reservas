@@ -41,7 +41,7 @@ ${serviceList}
 - Reservas automáticas solo para Madrid ciudad.
 - Reserva mínima con 24 horas de anticipación.
 - Cambios de fecha o cancelaciones hasta 48 horas antes de la cita.
-- Para inmuebles fuera de Madrid ciudad o superiores a 1.000 m², contactar por correo.
+- Para inmuebles fuera de Madrid ciudad o superiores a 1.000 m² (500 m² en Planos Básicos), pedir presupuesto sin pago en el formulario de reserva o por correo.
 
 ${commonFooter}`
     };
@@ -91,7 +91,7 @@ ${commonFooter}`
       status: 200,
       body: `# Contacto DATUM Mediciones
 
-Para consultas sobre mediciones, reservas, inmuebles fuera de Madrid ciudad o presupuestos personalizados, contactar con DATUM por correo o teléfono.
+Para consultas sobre mediciones, reservas, inmuebles fuera de Madrid ciudad o presupuestos personalizados, contactar con DATUM por correo o teléfono. Los presupuestos también se pueden pedir sin pago en el formulario de reserva: ${site.url}/#reserva.
 
 ${commonFooter}`
     };

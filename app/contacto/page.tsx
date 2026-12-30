@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PublicInfoPage } from "@/components/PublicInfoPage";
 import { absoluteUrl, site } from "@/lib/site-content";
 
@@ -19,7 +20,8 @@ export default function ContactPage() {
         ciudad, puedes contactar con DATUM Mediciones por correo electrónico o
         teléfono. La plataforma online permite reservar automáticamente
         mediciones dentro de Madrid ciudad, pero cualquier caso especial puede
-        revisarse de forma personalizada.
+        revisarse de forma personalizada. Para pedir presupuesto también puedes
+        usar el <Link className="text-datum-cyan" href="/#reserva">formulario de reserva</Link>, sin pago.
       </p>
       <p>
         Correo electrónico:
