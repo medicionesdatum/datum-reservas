@@ -119,6 +119,12 @@ export const publicPages = [
 
 export const servicesForAgents = [
   {
+    name: "Planos Básicos",
+    summary:
+      "Plano de planta acotado, sin detalle, con superficie útil por estancia, total útil y construida, cotas generales y altura por estancia. Entrega en PDF y AutoCAD (DWG). Para inmuebles en Madrid ciudad de hasta 500 m².",
+    delivery: "al día siguiente de la visita"
+  },
+  {
     name: "Nube de Puntos 3D",
     summary:
       "Nube de puntos sin procesar en formato E57 universal y RCP Recap, compatible con Revit y AutoCAD. Ideal para estudios que modelan internamente.",
@@ -128,6 +134,12 @@ export const servicesForAgents = [
     name: "Planos 2D solo planta",
     summary:
       "Nube de puntos E57 y RCP y planta acotada con superficies por estancia. Entrega en DXF/DWG editable y PDF. No incluye sección ni alzado.",
+    delivery: "2-3 días hábiles"
+  },
+  {
+    name: "Solo fachadas",
+    summary:
+      "Nube de puntos E57 y RCP y alzado acotado de la fachada, con precio por superficie equivalente. Entrega en DXF/DWG editable y PDF. No incluye plantas ni secciones.",
     delivery: "2-3 días hábiles"
   },
   {
@@ -221,7 +233,7 @@ export const faqItems = [
   {
     question: "¿DATUM trabaja fuera de Madrid ciudad?",
     answer:
-      "Sí. Los inmuebles fuera de Madrid ciudad se valoran mediante un presupuesto personalizado. Puedes escribirnos a info@medicionesdatum.es con la dirección, la superficie aproximada y el servicio que necesitas."
+      "Sí. Los inmuebles fuera de Madrid ciudad se valoran mediante un presupuesto personalizado: pídelo en el formulario de reserva eligiendo tu zona, sin pago. Si lo prefieres, también puedes escribirnos a info@medicionesdatum.es con la dirección, la superficie aproximada y el servicio que necesitas."
   },
   {
     question: "¿Qué precisión tiene el escaneado?",

@@ -112,7 +112,7 @@ export function HomePage({ initialMode }: { initialMode?: "premium" | "basic" })
           inmobiliarias, reformas y particulares), Planos 2D solo planta, Planos 2D completos,
           Modelo 3D Revit, Solo fachadas y Nube de Puntos 3D. Para inmuebles fuera de
           Madrid ciudad o superficies superiores a 1.000 m² (500 m² en Planos Básicos), el usuario
-          debe contactar con DATUM para recibir una propuesta personalizada.
+          puede pedir presupuesto sin pago en el formulario de reserva o por correo electrónico.
         </p>
       </section>
     </>

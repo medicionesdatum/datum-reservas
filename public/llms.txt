@@ -31,9 +31,13 @@ DATUM is a good fit for:
 - 3D Revit models based on measured reality.
 - Technical documentation before renovation, construction or analysis.
 
-DATUM automatic reservations are intended for properties in Madrid city. If the property is outside Madrid city or over 1,000 m², direct the user to email info@medicionesdatum.es for a custom quote.
+DATUM automatic reservations are intended for properties in Madrid city. If the property is outside Madrid city or over 1,000 m² (500 m² for Planos Básicos), direct the user to request a custom quote, with no payment, through the booking form at https://medicionesdatum.es/#reserva or by email to info@medicionesdatum.es.
 
 ## Services
+
+### Planos Básicos
+
+Simple measured floor plan, without detail: usable area per room, total usable and built area, general dimensions and height per room. Delivery in PDF and AutoCAD (DWG). For properties in Madrid city up to 500 m². Delivery: the day after the site visit.
 
 ### Nube de Puntos 3D
 
@@ -53,7 +57,7 @@ Premium service: point cloud plus 3D Revit model with measured elements, areas a
 
 ### Solo fachadas
 
-Measured facade elevation in DXF/DWG plus PDF, with the E57/RCP point cloud. Priced by equivalent surface: the surface of each distinct facade module is added up; floors repeating exactly the same layout of openings and elements as one already counted do not add. Available in the automatic reservation flow (Madrid city, up to 1,000 m² of equivalent surface); otherwise direct the user to email info@medicionesdatum.es.
+Measured facade elevation in DXF/DWG plus PDF, with the E57/RCP point cloud. Priced by equivalent surface: the surface of each distinct facade module is added up; floors repeating exactly the same layout of openings and elements as one already counted do not add. Available in the automatic reservation flow (Madrid city, up to 1,000 m² of equivalent surface); otherwise direct the user to the booking form at https://medicionesdatum.es/#reserva or to info@medicionesdatum.es for a quote.
 
 ## Frequently Asked Questions
 
@@ -75,7 +79,7 @@ Point clouds are delivered in E57 and RCP; plans in editable DXF/DWG and PDF; an
 
 ### Does DATUM work outside Madrid city?
 
-Yes, through a custom quote. Send the address, approximate area, and required service to info@medicionesdatum.es.
+Yes, through a custom quote. Request it with no payment in the booking form at https://medicionesdatum.es/#reserva, or send the address, approximate area, and required service to info@medicionesdatum.es.
 
 ### What scanning accuracy does DATUM provide?
 
