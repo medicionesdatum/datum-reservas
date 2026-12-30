@@ -16,6 +16,11 @@ export function needsQuote(serviceId: ServiceId, zone: ZoneId | "", surface: num
   return (zone !== "" && zone !== "madrid_ciudad") || surface > maxBookableSurface(serviceId);
 }
 
+/** El calendario entrega AAAA-MM-DD; se muestra como DD/MM/AAAA. */
+export function formatDesiredDate(value: string) {
+  return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
+}
+
 export type QuoteRequest = {
   serviceId: ServiceId;
   zone: ZoneId;
@@ -106,7 +111,7 @@ export function quoteRequestEmail(request: QuoteRequest) {
         ] as [string, string][])
       : []),
     ["Representación", request.representation.replaceAll("_", " ")],
-    ["Para cuándo", request.desiredDate],
+    ["Para cuándo", formatDesiredDate(request.desiredDate)],
     ["Nombre", request.name],
     ["Email", request.email],
     ["Teléfono", request.phone],
