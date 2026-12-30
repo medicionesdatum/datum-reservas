@@ -290,6 +290,7 @@ export default function BookingFlow({
 
     if (id === "property") {
       const missing = missingText([
+        [serviceChosen, "elegir qué necesitas"],
         [zone, "la zona del inmueble"],
         ...(isQuote
           ? []
@@ -298,7 +299,6 @@ export default function BookingFlow({
               [form.street, "la localidad del inmueble"],
               [form.postalCode, "el código postal del inmueble"]
             ] as const)),
-        [serviceChosen, "elegir qué necesitas"],
         [form.surface > 0, "la superficie aproximada"],
         [floors >= 1, "el número de plantas"]
       ]);
@@ -790,29 +790,6 @@ function StepProperty({
     <section>
       <h2 className="text-2xl font-semibold">Tu inmueble</h2>
 
-      <p className="mt-5 font-semibold text-white">¿Dónde está?<Required /></p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {zones.map((item) => (
-          <button
-            aria-pressed={zone === item.id}
-            className={choiceClass(zone === item.id)}
-            key={item.id}
-            onClick={() => onZone(item.id)}
-            type="button"
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <Field label="Dirección del inmueble" className="md:col-span-2" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.fullAddress} onChange={(fullAddress) => onChange({ fullAddress })} />
-        {zone === "madrid_ciudad" ? null : (
-          <Field label="Localidad" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
-        )}
-        <Field label="Código postal" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.postalCode} onChange={(postalCode) => onChange({ postalCode })} />
-      </div>
-
       {/* Planos Básicos es un servicio aparte: no se ofrece junto a los premium. */}
       {form.serviceId === "basic" ? null : (
         <>
@@ -836,6 +813,29 @@ function StepProperty({
       </div>
         </>
       )}
+
+      <p className="mt-6 font-semibold text-white">¿Dónde está?<Required /></p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {zones.map((item) => (
+          <button
+            aria-pressed={zone === item.id}
+            className={choiceClass(zone === item.id)}
+            key={item.id}
+            onClick={() => onZone(item.id)}
+            type="button"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <Field label="Dirección del inmueble" className="md:col-span-2" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.fullAddress} onChange={(fullAddress) => onChange({ fullAddress })} />
+        {zone === "madrid_ciudad" ? null : (
+          <Field label="Localidad" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
+        )}
+        <Field label="Código postal" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.postalCode} onChange={(postalCode) => onChange({ postalCode })} />
+      </div>
 
       <label className="mt-6 block" htmlFor="surface">
         <span className="font-semibold text-white">Superficie aproximada en m²<Required /></span>
