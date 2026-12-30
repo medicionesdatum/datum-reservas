@@ -4,6 +4,7 @@ export type ReservationEmail = {
   to: string | string[];
   subject: string;
   html: string;
+  replyTo?: string;
 };
 
 export class EmailConfigurationError extends Error {
@@ -43,7 +44,8 @@ export async function sendReservationEmail(
       from: emailFrom(),
       to: params.to,
       subject: params.subject,
-      html: params.html
+      html: params.html,
+      replyTo: params.replyTo
     },
     { idempotencyKey: params.idempotencyKey }
   );

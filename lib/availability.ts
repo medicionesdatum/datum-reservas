@@ -4,11 +4,35 @@ const BOOKING_LEAD_TIME_HOURS = 24;
 const RESCHEDULE_LEAD_TIME_HOURS = 48;
 export const BUSINESS_TIME_ZONE = "Europe/Madrid";
 
+/**
+ * Festivos de Madrid capital (nacionales, de la Comunidad y los dos locales): no se reserva.
+ * 2027: Decreto 82/2026 de la Comunidad de Madrid y fiestas locales (15 de mayo y 9 de noviembre).
+ * Hay que añadir los de cada año nuevo cuando se publiquen.
+ */
+export const HOLIDAYS: ReadonlySet<string> = new Set([
+  "2026-12-08",
+  "2026-12-25",
+  "2027-01-01",
+  "2027-01-06",
+  "2027-03-19",
+  "2027-03-25",
+  "2027-03-26",
+  "2027-05-01",
+  "2027-05-15",
+  "2027-08-16",
+  "2027-10-12",
+  "2027-11-01",
+  "2027-11-09",
+  "2027-12-06",
+  "2027-12-08",
+  "2027-12-25"
+]);
+
 export function getAllowedSlots(dateValue: string) {
   if (!isValidDateValue(dateValue)) return [];
   const day = new Date(`${dateValue}T12:00:00Z`).getUTCDay();
 
-  if (day === 0 || day === 6) return [];
+  if (day === 0 || day === 6 || HOLIDAYS.has(dateValue)) return [];
   if (day === 5) return fridaySlots;
   return weekdaySlots;
 }

@@ -173,6 +173,11 @@ export function formatCurrency(value: number) {
   }).format(value);
 }
 
+/** Importe en céntimos enteros (con el margen que evita que 202,675 se quede en 202,67 por la coma flotante). */
+function toCents(value: number) {
+  return Math.round((value + Number.EPSILON) * 100);
+}
+
 export function getPriceRange(surface: number) {
   if (!Number.isFinite(surface) || surface <= 0) return null;
   if (surface > MAX_BOOKABLE_SURFACE) return null;
@@ -247,10 +252,15 @@ export function calculateQuote(params: {
       ? subtotal * (discount.value / 100)
       : Math.min(subtotal, discount.value)
     : 0;
-  const taxableBase = Math.max(0, subtotal - discountAmount);
-  const vat = taxableBase * VAT_RATE;
-  const total = taxableBase + vat;
-  const deposit = total * DEPOSIT_RATE;
+  // Todo en céntimos enteros: base + IVA = total y depósito + saldo = total, sin céntimos sueltos.
+  const baseCents = toCents(Math.max(0, subtotal - discountAmount));
+  const vatCents = Math.round(baseCents * VAT_RATE);
+  const totalCents = baseCents + vatCents;
+  const depositCents = Math.round(totalCents * DEPOSIT_RATE);
+  const taxableBase = baseCents / 100;
+  const vat = vatCents / 100;
+  const total = totalCents / 100;
+  const deposit = depositCents / 100;
 
   return {
     isCustomQuote: false,
@@ -258,11 +268,11 @@ export function calculateQuote(params: {
     basePrice,
     additionalUnitPrice: range.additional,
     additionalTotal,
-    discountAmount,
+    discountAmount: toCents(discountAmount) / 100,
     taxableBase,
     vat,
     total,
     deposit,
-    pendingBalance: total - deposit
+    pendingBalance: (totalCents - depositCents) / 100
   };
 }
