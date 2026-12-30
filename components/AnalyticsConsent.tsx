@@ -91,34 +91,34 @@ export function AnalyticsConsent({ gaId }: { gaId?: string }) {
         <aside
           aria-labelledby="datum-cookie-title"
           aria-live="polite"
-          className="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-4xl rounded-xl border border-datum-cyan/50 bg-[#06111f] p-5 shadow-2xl shadow-black/50 sm:inset-x-6 sm:p-6"
+          className="fixed inset-x-2 bottom-2 z-[100] mx-auto max-w-4xl rounded-xl border border-datum-cyan/50 bg-[#06111f] p-3 shadow-2xl shadow-black/50 sm:inset-x-6 sm:bottom-4 sm:p-6"
           role="dialog"
         >
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-5">
             <div className="max-w-2xl">
-              <h2 className="text-lg font-semibold text-white" id="datum-cookie-title">
+              <h2 className="text-sm font-semibold text-white sm:text-lg" id="datum-cookie-title">
                 Cookies estadísticas
               </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
+              <p className="mt-1 text-xs leading-5 text-slate-300 sm:mt-2 sm:text-sm sm:leading-6">
                 Usamos Google Analytics únicamente con tu permiso para conocer el uso general de la web y mejorarla. No enviamos a Google los datos que introduces en la reserva.
               </p>
               <Link
-                className="mt-2 inline-flex text-sm font-semibold text-datum-cyan underline decoration-datum-cyan/50 underline-offset-4 hover:text-cyan-200"
+                className="mt-1 inline-flex text-xs font-semibold sm:mt-2 sm:text-sm text-datum-cyan underline decoration-datum-cyan/50 underline-offset-4 hover:text-cyan-200"
                 href="/privacidad#cookies-estadisticas"
               >
                 Más información
               </Link>
             </div>
-            <div className="flex flex-col-reverse gap-3 sm:flex-row md:shrink-0">
+            <div className="flex gap-2 sm:gap-3 md:shrink-0">
               <button
-                className="min-h-11 rounded-md border border-slate-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10"
+                className="min-h-11 flex-1 rounded-md border border-slate-500 px-3 sm:px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10"
                 onClick={() => saveChoice("denied")}
                 type="button"
               >
                 Rechazar
               </button>
               <button
-                className="min-h-11 rounded-md bg-datum-cyan px-5 py-2.5 text-sm font-semibold text-datum-ink transition hover:bg-cyan-200"
+                className="min-h-11 flex-1 rounded-md bg-datum-cyan px-3 sm:px-5 py-2.5 text-sm font-semibold text-datum-ink transition hover:bg-cyan-200"
                 onClick={() => saveChoice("granted")}
                 type="button"
               >

@@ -75,8 +75,9 @@ describe("tarifa de cliente", () => {
         expect(quote.basePrice).toBe(base);
         expect(cents(quote.vat)).toBe(cents(base * 0.21));
         expect(cents(quote.total)).toBe(cents(base * 1.21));
-        expect(Math.abs(quote.deposit - base * 1.21 * 0.5)).toBeLessThan(0.005);
-        expect(Math.abs(quote.pendingBalance - base * 1.21 * 0.5)).toBeLessThan(0.005);
+        // Redondeados al céntimo: como mucho medio céntimo del 50 % exacto, y suman el total.
+        expect(Math.abs(quote.deposit - base * 1.21 * 0.5)).toBeLessThan(0.0051);
+        expect(cents(quote.deposit) + cents(quote.pendingBalance)).toBe(cents(quote.total));
       }
     }
   });
