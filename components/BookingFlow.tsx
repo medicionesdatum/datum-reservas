@@ -7,7 +7,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNavigation } from "@/components/SiteNavigation";
 import { getBookableSlots, isPastDate, nextBusinessDate } from "@/lib/availability";
 import { normalizePhoneNumber } from "@/lib/phone";
-import { needsQuote, zones, type ZoneId } from "@/lib/quote-request";
+import { formatDesiredDate, needsQuote, zones, type ZoneId } from "@/lib/quote-request";
 import {
   calculateQuote,
   formatCurrency,
@@ -289,12 +289,25 @@ export default function BookingFlow({
     };
 
     if (id === "property") {
-      return missingText([
+      const missing = missingText([
         [zone, "la zona del inmueble"],
+        ...(isQuote
+          ? []
+          : ([
+              [form.fullAddress, "la dirección del inmueble"],
+              [form.street, "la localidad del inmueble"],
+              [form.postalCode, "el código postal del inmueble"]
+            ] as const)),
         [serviceChosen, "elegir qué necesitas"],
         [form.surface > 0, "la superficie aproximada"],
         [floors >= 1, "el número de plantas"]
       ]);
+      if (missing) return missing;
+      if (!isQuote && !/^\d{5}$/.test(form.postalCode)) return "El código postal del inmueble tiene 5 cifras.";
+    }
+
+    if (id === "date" && isQuote && desiredDate && desiredDate < new Date().toLocaleDateString("sv-SE")) {
+      return "Esa fecha ya ha pasado: elige otra o deja el campo vacío.";
     }
 
     if (id === "date" && !isQuote) {
@@ -308,21 +321,13 @@ export default function BookingFlow({
       const missing = missingText([
         [form.customerName, "tu nombre"],
         [form.email, "tu correo electrónico"],
-        [form.phone, "tu teléfono"],
-        ...(isQuote
-          ? []
-          : ([
-              [form.fullAddress, "la dirección del inmueble"],
-              [form.street, "la localidad del inmueble"],
-              [form.postalCode, "el código postal del inmueble"]
-            ] as const))
+        [form.phone, "tu teléfono"]
       ]);
       if (missing) return missing;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Introduce un correo electrónico válido.";
       if (!normalizePhoneNumber(form.phone)) {
         return "Introduce un teléfono válido, por ejemplo 600 000 000 o +34 600 000 000.";
       }
-      if (!isQuote && !/^\d{5}$/.test(form.postalCode)) return "El código postal del inmueble tiene 5 cifras.";
       if (!isQuote) {
         const billing = missingText([
           [form.billingName, "el nombre o razón social de facturación"],
@@ -585,6 +590,8 @@ export default function BookingFlow({
                   className="mt-5 block"
                   hint="opcional"
                   label="¿Para cuándo lo necesitas?"
+                  type="date"
+                  min={new Date().toLocaleDateString("sv-SE")}
                   value={desiredDate}
                   onChange={setDesiredDate}
                 />
@@ -614,7 +621,7 @@ export default function BookingFlow({
                   <SummaryLine label="Superficie" value={`${form.surface} m²`} />
                   <SummaryLine label="Plantas" value={`${floors}`} />
                   <SummaryLine label="Contacto" value={form.customerName} />
-                  <SummaryLine label="Para cuándo" value={desiredDate || "Sin indicar"} />
+                  <SummaryLine label="Para cuándo" value={formatDesiredDate(desiredDate) || "Sin indicar"} />
                 </dl>
                 <p className="mt-3 text-sm text-slate-300">
                   No se paga nada ahora. Te enviaremos el presupuesto y, si te encaja, acordamos la visita.
@@ -791,6 +798,12 @@ function StepProperty({
             {item.label}
           </button>
         ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <Field label="Dirección del inmueble" className="md:col-span-2" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.fullAddress} onChange={(fullAddress) => onChange({ fullAddress })} />
+        <Field label="Localidad" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
+        <Field label="Código postal" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.postalCode} onChange={(postalCode) => onChange({ postalCode })} />
       </div>
 
       {/* Planos Básicos es un servicio aparte: no se ofrece junto a los premium. */}
@@ -1089,7 +1102,6 @@ function StepCustomer({
   onCompany: (value: string) => void;
   onChange: (update: Partial<ReservationInput>) => void;
 }) {
-  const addressHint = isQuote ? "opcional" : undefined;
   return (
     <section>
       <h2 className="text-2xl font-semibold">Tus datos</h2>
@@ -1100,9 +1112,6 @@ function StepCustomer({
         <Field label="Teléfono" required type="tel" value={form.phone} onChange={(phone) => onChange({ phone })} />
         <Field label="Correo electrónico" required type="email" value={form.email} onChange={(email) => onChange({ email })} />
         <Field label="Empresa o estudio" hint="opcional" value={company} onChange={onCompany} />
-        <Field label="Dirección del inmueble" className="md:col-span-2" required={!isQuote} hint={addressHint} value={form.fullAddress} onChange={(fullAddress) => onChange({ fullAddress })} />
-        <Field label="Localidad" required={!isQuote} hint={addressHint} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
-        <Field label="Código postal" required={!isQuote} hint={addressHint} value={form.postalCode} onChange={(postalCode) => onChange({ postalCode })} />
         <label className="md:col-span-2">
           <span className="text-sm text-slate-300">Comentarios (opcional)</span>
           <textarea
@@ -1231,7 +1240,8 @@ function Field({
   type = "text",
   className = "",
   required = false,
-  hint
+  hint,
+  min
 }: {
   label: string;
   value: string;
@@ -1240,6 +1250,7 @@ function Field({
   className?: string;
   required?: boolean;
   hint?: string;
+  min?: string;
 }) {
   return (
     <label className={className}>
@@ -1250,7 +1261,8 @@ function Field({
       </span>
       <input
         aria-required={required}
-        className="focus-ring mt-2 w-full rounded border border-datum-line bg-white px-4 py-3"
+        min={min}
+        className="focus-ring mt-2 w-full rounded border border-datum-line bg-white px-4 py-3 [color-scheme:light]"
         onChange={(event) => onChange(event.target.value)}
         type={type}
         value={value}

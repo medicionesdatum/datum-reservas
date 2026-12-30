@@ -36,6 +36,11 @@ describe("solicitud de presupuesto", () => {
     }
   });
 
+  it("la fecha del calendario llega al correo como DD/MM/AAAA", () => {
+    const { data } = parseQuoteRequest({ ...valid, desiredDate: "2027-01-04" });
+    expect(quoteRequestEmail(data!).html).toContain("04/01/2027");
+  });
+
   it("el correo escapa lo que escribe el cliente", () => {
     const { data } = parseQuoteRequest(valid);
     const email = quoteRequestEmail(data!);
