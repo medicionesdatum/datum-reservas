@@ -572,6 +572,11 @@ export default function BookingFlow({
               onZone={(value) => {
                 setZone(value);
                 setError("");
+                // En Madrid ciudad la localidad no se pregunta: es Madrid.
+                setForm((current) => ({
+                  ...current,
+                  street: value === "madrid_ciudad" ? "Madrid" : current.street === "Madrid" ? "" : current.street
+                }));
               }}
               onService={selectService}
               onFloors={setFloors}
@@ -802,7 +807,9 @@ function StepProperty({
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <Field label="Dirección del inmueble" className="md:col-span-2" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.fullAddress} onChange={(fullAddress) => onChange({ fullAddress })} />
-        <Field label="Localidad" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
+        {zone === "madrid_ciudad" ? null : (
+          <Field label="Localidad" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.street ?? ""} onChange={(street) => onChange({ street })} />
+        )}
         <Field label="Código postal" required={!isQuote} hint={isQuote ? "opcional" : undefined} value={form.postalCode} onChange={(postalCode) => onChange({ postalCode })} />
       </div>
 
