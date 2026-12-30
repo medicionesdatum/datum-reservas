@@ -724,8 +724,7 @@ export default function BookingFlow({
           {isQuote ? null : (
           <div className="mt-6 rounded border border-datum-line bg-datum-ink/70 p-4 text-sm leading-6 text-slate-300">
             <p>
-              Precios válidos para Madrid ciudad. Fuera del municipio de Madrid,
-              contacta en info@medicionesdatum.es.
+              Precios válidos para Madrid ciudad. Fuera del municipio de Madrid, pide presupuesto en este mismo formulario o <QuoteMailLink />.
             </p>
             <p className="mt-3 text-slate-200">
               Una vez confirmado el pago, nuestro técnico contactará contigo
@@ -743,12 +742,32 @@ export default function BookingFlow({
         </section>
       </main>
 
-      {!isBasic ? premiumInfo : null}
+      {!isBasic && premiumInfo ? (
+        // Marca dónde acaba la reserva: otra franja de fondo, con su propio rótulo.
+        <div className="border-t-2 border-datum-cyan/40 bg-white/[0.04] py-10 md:py-14">
+          <p className="mx-auto mb-6 max-w-7xl px-4 text-xs font-semibold uppercase tracking-[0.24em] text-datum-cyan md:px-8">
+            Información del servicio
+          </p>
+          {premiumInfo}
+        </div>
+      ) : null}
       </div>
       {reviews}
 
       <SiteFooter />
     </div>
+  );
+}
+
+/** Alternativa al formulario para pedir presupuesto. */
+function QuoteMailLink() {
+  return (
+    <a
+      className="text-datum-cyan underline underline-offset-4"
+      href="mailto:info@medicionesdatum.es?subject=Solicitud%20de%20presupuesto"
+    >
+      escríbenos a info@medicionesdatum.es
+    </a>
   );
 }
 
@@ -906,7 +925,7 @@ function StepProperty({
           <p className="font-semibold text-white">Este encargo va con presupuesto previo</p>
           <p className="mt-2 text-slate-200">
             La reserva online cubre Madrid ciudad hasta {maxBookableSurfaceLabel(form.serviceId)} m². Sigue rellenando el
-            formulario y envíanos la solicitud.
+            formulario y envíanos la solicitud o, si lo prefieres, <QuoteMailLink />.
           </p>
         </div>
       ) : null}
