@@ -28,6 +28,8 @@ export function markdownForPath(pathname: string) {
       status: 200,
       body: `# ${site.name}
 
+${site.positioning}
+
 ${site.description}
 
 La plataforma permite cotizar y reservar online mediciones láser 3D en Madrid ciudad. El cliente selecciona un servicio, indica la superficie del inmueble, completa las características de representación cuando aplican, elige fecha y hora disponibles, introduce sus datos y paga un depósito mediante Square.
@@ -62,6 +64,8 @@ ${commonFooter}`
     return {
       status: 200,
       body: `# Información y servicios de DATUM Mediciones
+
+${site.positioning}
 
 DATUM convierte espacios reales en datos precisos mediante escaneado láser 3D con Leica BLK2GO. Cada servicio parte de una captura del estado existente y se adapta al nivel de documentación que necesita el proyecto.
 

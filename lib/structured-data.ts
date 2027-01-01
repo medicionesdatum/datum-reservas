@@ -111,6 +111,7 @@ export function localBusinessNode() {
     },
     geo: { "@type": "GeoCoordinates", latitude: 40.401473, longitude: -3.696485 },
     areaServed: { "@type": "City", name: "Madrid" },
+    knowsAbout: ["Medición de inmuebles", "Estado actual", "Escaneado láser 3D", "Levantamiento 2D", "Levantamiento 3D"],
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
