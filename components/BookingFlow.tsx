@@ -451,8 +451,11 @@ export default function BookingFlow({
           <h1 className="text-2xl font-semibold leading-tight text-white md:text-4xl">
             La realidad de tu inmueble, medida con precisión.
           </h1>
-          <p className="mb-5 mt-3 max-w-3xl text-sm leading-6 text-slate-200 md:mb-7 md:text-base md:leading-7">
-            Escaneo 3D en Madrid ciudad: nube de puntos, planos 2D o modelo Revit. Reserva online hasta 1.000 m²;
+          <p className="mt-3 text-sm font-semibold leading-6 text-datum-cyan">
+            Medición y estado actual · Escaneo láser 3D · Levantamiento 2D y 3D
+          </p>
+          <p className="mb-5 mt-2 max-w-3xl text-sm leading-6 text-slate-200 md:mb-7 md:text-base md:leading-7">
+            En Madrid ciudad: nube de puntos, planos 2D o modelo Revit. Reserva online hasta 1.000 m²;
             fuera de Madrid ciudad o inmuebles mayores, pide presupuesto en el mismo formulario.
           </p>
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-5" role="tablist" aria-label="Elige el tipo de servicio">

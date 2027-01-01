@@ -6,10 +6,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: "DATUM Mediciones | Escaneado láser 3D y levantamientos en Madrid",
+    default: "Medición, estado actual y levantamiento 3D en Madrid | DATUM Mediciones",
     template: "%s | DATUM Mediciones"
   },
-  description: site.description,
+  description: site.positioning,
   alternates: {
     canonical: absoluteUrl("/"),
     types: {
@@ -22,8 +22,8 @@ export const metadata: Metadata = {
     }
   },
   openGraph: {
-    title: "DATUM Mediciones | Escaneado láser 3D y levantamientos en Madrid",
-    description: site.description,
+    title: "Medición, estado actual y levantamiento 3D en Madrid | DATUM Mediciones",
+    description: site.positioning,
     url: site.url,
     siteName: site.name,
     images: [

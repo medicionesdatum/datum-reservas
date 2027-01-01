@@ -41,6 +41,7 @@ export function HomePage({ initialMode }: { initialMode?: "premium" | "basic" })
           name: "Madrid"
         },
         sameAs: site.sameAs,
+        knowsAbout: ["Medición de inmuebles", "Estado actual", "Escaneado láser 3D", "Levantamiento 2D", "Levantamiento 3D"],
         openingHoursSpecification: [
           {
             "@type": "OpeningHoursSpecification",

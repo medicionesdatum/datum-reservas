@@ -5,6 +5,9 @@ export const site = {
   url: "https://medicionesdatum.es",
   description:
     "DATUM documenta la realidad exacta de inmuebles mediante escaneado láser 3D, nubes de puntos, planos 2D y modelos 3D precisos para proyectar, reformar, construir o analizar con una base técnica fiable.",
+  /** Frase de posicionamiento única: pie, /servicios, metadatos y textos para asistentes. */
+  positioning:
+    "DATUM Mediciones: medición, estado actual y levantamiento 2D y 3D de inmuebles en Madrid con escaneo láser 3D. Nube de puntos, planos 2D y modelo 3D en Revit para arquitectos, interioristas e inmobiliarias.",
   email: "info@medicionesdatum.es",
   phones: ["+34 613 676 524", "+34 915 271 501"],
   address: {
@@ -32,13 +35,13 @@ export const site = {
 export const publicPages = [
   {
     path: "/",
-    lastModified: "2026-11-24",
+    lastModified: "2027-01-01",
     title: "Reservas DATUM",
     description: "Cotización y reserva online de mediciones láser 3D."
   },
   {
     path: "/servicios",
-    lastModified: "2026-11-24",
+    lastModified: "2027-01-01",
     title: "Información y servicios",
     description:
       "Servicios, proceso, especificaciones técnicas y preguntas frecuentes de DATUM Mediciones."
@@ -201,7 +204,7 @@ export const serviceDetails = [
     id: "revit-3d",
     name: "Modelo 3D Revit",
     summary:
-      "Creamos un modelo 3D en Revit con elementos medidos, áreas y volúmenes, listo para trabajar sobre una base digital del inmueble existente.",
+      "Levantamiento 3D del inmueble: creamos un modelo 3D en Revit con elementos medidos, áreas y volúmenes, listo para trabajar sobre una base digital del inmueble existente.",
     formats: "E57 · RCP · RVT/IFC · DXF/DWG · PDF",
     delivery: "3-5 días hábiles",
     scope:

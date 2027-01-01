@@ -6,26 +6,25 @@ import { GoogleReviews } from "@/components/GoogleReviews";
 import { JsonLd } from "@/components/JsonLd";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNavigation } from "@/components/SiteNavigation";
-import { MAX_BOOKABLE_SURFACE_LABEL, services } from "@/lib/pricing";
+import { BASIC_MAX_SURFACE_LABEL, MAX_BOOKABLE_SURFACE_LABEL, services } from "@/lib/pricing";
 import {
   absoluteUrl,
   faqItems,
   serviceDetails,
+  servicesForAgents,
   site
 } from "@/lib/site-content";
-import { breadcrumbJsonLd, servicesJsonLd } from "@/lib/structured-data";
+import { breadcrumbJsonLd, localBusinessNode, servicesJsonLd } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
-  title: "Servicios de escaneado láser 3D y levantamientos en Madrid",
-  description:
-    "Conoce los servicios de DATUM Mediciones, cómo realizamos cada levantamiento, los formatos de entrega, los plazos y las preguntas frecuentes.",
+  title: { absolute: "Medición, escaneado láser y levantamiento 3D en Madrid | DATUM" },
+  description: site.positioning,
   alternates: {
     canonical: absoluteUrl("/servicios")
   },
   openGraph: {
-    title: "Servicios de escaneado láser 3D y levantamientos en Madrid | DATUM Mediciones",
-    description:
-      "Nubes de puntos, planos 2D y modelos 3D Revit obtenidos mediante escaneado láser 3D en Madrid.",
+    title: "Medición, escaneado láser y levantamiento 3D en Madrid | DATUM",
+    description: site.positioning,
     url: absoluteUrl("/servicios")
   }
 };
@@ -53,7 +52,7 @@ const serviceGuide = [
     service: "Planos 2D completos"
   },
   {
-    need: "Quieres un modelo tridimensional listo para trabajar en Revit",
+    need: "Quieres un levantamiento 3D: un modelo listo para trabajar en Revit",
     service: "Modelo 3D Revit"
   },
   {
@@ -155,6 +154,42 @@ const servicePrices = Object.fromEntries(
   serviceDetails.map((service) => [service.id, services[servicePriceKey[service.id]].from])
 );
 
+// Planos Básicos (servicio Basic) no está en serviceDetails (las fichas Premium), pero sí en los datos estructurados.
+const basicService = {
+  id: "planos-basicos",
+  name: "Planos Básicos",
+  summary: servicesForAgents.find((service) => service.name === "Planos Básicos")?.summary ?? ""
+};
+
+// Nivel de documentación de cada servicio, en texto plano.
+const levels = [
+  {
+    id: "premium",
+    name: "Servicio Premium · Planos Arquitectónicos",
+    audience: "Documentación técnica para estudios de arquitectura, ingeniería e interiorismo.",
+    includes: [
+      "Planos 2D completos: planta, sección y alzado acotados, con la nube de puntos",
+      "Levantamiento 3D: modelo 3D en Revit",
+      "También por separado: planos de solo planta, solo fachadas o solo nube de puntos"
+    ],
+    href: "/#reserva",
+    cta: "Reservar servicio Premium"
+  },
+  {
+    id: "planos-basicos",
+    name: "Servicio Basic · Planos Básicos",
+    audience: "Para inmobiliarias, particulares y pequeñas empresas de reforma.",
+    includes: [
+      "Plano de planta acotado en PDF y AutoCAD (DWG)",
+      "Superficie útil por estancia, total útil y total construida, cotas generales y altura por estancia",
+      "Sin secciones, alzados ni detalle de carpinterías, mobiliario o instalaciones",
+      `Madrid ciudad, hasta ${BASIC_MAX_SURFACE_LABEL} m². Entrega ${services.basic.delivery}`
+    ],
+    href: "/planos-basicos",
+    cta: "Ver Planos Básicos"
+  }
+];
+
 const serviceVideos: Record<string, string> = {
   "point-cloud": "nUV_rddYfdE",
   "plans-floor": "NjVsrpVgzJ4",
@@ -185,7 +220,10 @@ export default function ServicesPage() {
         }}
         type="application/ld+json"
       />
-      <JsonLd data={servicesJsonLd(serviceDetails, servicePrices)} />
+      <JsonLd
+        data={servicesJsonLd([...serviceDetails, basicService], { ...servicePrices, [basicService.id]: services.basic.from })}
+      />
+      <JsonLd data={{ "@context": "https://schema.org", ...localBusinessNode() }} />
       <JsonLd data={breadcrumbJsonLd([{ name: "Servicios", path: "/servicios" }])} />
 
       <header className="border-b border-datum-line bg-datum-ink/90">
@@ -257,6 +295,33 @@ export default function ServicesPage() {
               <Link className="inline-flex font-semibold text-datum-cyan hover:text-cyan-200" href="/sobre-datum">
                 Conocer más sobre DATUM →
               </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="px-5 pb-16 md:px-8 md:pb-24" id="premium-y-basic">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="text-3xl font-semibold text-white md:text-4xl">Premium y Basic: qué recibe cada uno</h2>
+            <p className="mt-4 max-w-3xl leading-8 text-slate-300">{site.positioning}</p>
+            <p className="mt-3 max-w-3xl leading-8 text-slate-300">
+              La diferencia es el nivel de documentación, no la precisión: los dos parten del mismo escaneo láser 3D
+              con Leica BLK2GO, con una precisión aproximada de ±10 mm.
+            </p>
+            <div className="mt-8 grid gap-5 md:grid-cols-2">
+              {levels.map((level) => (
+                <article className="flex scroll-mt-20 flex-col rounded-xl border border-datum-line bg-white/5 p-7" id={level.id} key={level.id}>
+                  <h3 className="text-2xl font-semibold text-white">{level.name}</h3>
+                  <p className="mt-3 leading-7 text-slate-300">{level.audience}</p>
+                  <ul className="mb-6 mt-4 list-disc space-y-2 pl-5 leading-7 text-slate-300 marker:text-datum-cyan">
+                    {level.includes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  <Link className="mt-auto font-semibold text-datum-cyan hover:text-cyan-200" href={level.href}>
+                    {level.cta} →
+                  </Link>
+                </article>
+              ))}
             </div>
           </div>
         </section>

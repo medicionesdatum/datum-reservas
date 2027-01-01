@@ -15,8 +15,7 @@ export function SiteFooter() {
             width={1200}
           />
           <p className="mt-5 max-w-sm text-sm leading-6 text-slate-400">
-            Escaneado láser 3D, planos 2D y modelos 3D precisos para trabajar
-            sobre una base técnica fiable.
+            {site.positioning}
           </p>
           <div className="mt-6 flex gap-3">
             <SocialLink
