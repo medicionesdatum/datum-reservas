@@ -442,7 +442,7 @@ export default function BookingFlow({
 
   return (
     <div className="min-h-screen">
-      <header className="datum-hero">
+      <div className="datum-hero">
         <div className="datum-hero-shade" />
         <SiteNavigation />
 
@@ -515,7 +515,7 @@ export default function BookingFlow({
             </button>
           </div>
         </div>
-      </header>
+      </div>
 
       <div hidden={!opened}>
       <main className="px-4 py-10 md:px-8 md:py-16" id="asistente">
