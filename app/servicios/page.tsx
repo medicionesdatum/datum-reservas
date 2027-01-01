@@ -17,13 +17,13 @@ import {
 import { breadcrumbJsonLd, localBusinessNode, servicesJsonLd } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
-  title: { absolute: "Medición, escaneado láser y levantamiento 3D en Madrid | DATUM" },
+  title: { absolute: "Medición, escaneado láser y levantamiento 2D y 3D en Madrid | DATUM" },
   description: site.positioning,
   alternates: {
     canonical: absoluteUrl("/servicios")
   },
   openGraph: {
-    title: "Medición, escaneado láser y levantamiento 3D en Madrid | DATUM",
+    title: "Medición, escaneado láser y levantamiento 2D y 3D en Madrid | DATUM",
     description: site.positioning,
     url: absoluteUrl("/servicios")
   }
